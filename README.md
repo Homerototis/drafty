@@ -39,7 +39,14 @@ También se puede abrir `Package.swift` con Xcode y ejecutar el esquema `Drafty`
 
 ## Estado
 
-El repositorio contiene el núcleo de la aplicación, con sus pruebas, y el esqueleto de la interfaz en sus dos versiones. El núcleo resuelve el token de cita, la inserción en el cursor y la numeración de notas. Citar desde el panel, la vista de demanda, la cronología y el PDF están pendientes de implementar. El recorrido de arriba describe el objetivo y todavía no se puede completar.
+- **Versión web:** permite recorrer la demo completa: citar en el cursor, volver al fragmento desde la nota, insertar la cronología, cambiar de estilo e imprimir a PDF. «Sugerir presentación» necesita el servidor de IA en marcha; sin él, la página avisa y deja la cronología manual.
+- **App para Mac:** el núcleo está hecho y probado. La interfaz es todavía el esqueleto de tres columnas; el editor completo, la vista de demanda y el PDF están en construcción.
+
+La versión web tiene una prueba automática que recorre la demo en un navegador sin ventana. Necesita Node y Playwright:
+
+```bash
+node pruebas/web-demo.js
+```
 
 ## Cómo está hecho
 

@@ -1,8 +1,6 @@
 import DraftyCore
+import Foundation
 import SwiftUI
-
-// Versión mínima del esqueleto. El Modelo A la sustituye por el panel
-// completo, con el botón «Citar aquí» en cada fragmento.
 
 struct SourcePane: View {
     @EnvironmentObject private var store: DraftyStore
@@ -21,15 +19,27 @@ struct SourcePane: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                         Text(source.excerpt)
+                        Button("Citar aquí") {
+                            NotificationCenter.default.post(
+                                name: .draftyInsertCitation,
+                                object: store,
+                                userInfo: ["sourceID": source.id]
+                            )
+                        }
+                        .buttonStyle(.bordered)
+                        .accessibilityLabel(Text("Citar aquí: \(source.title)"))
                     }
                     .padding(6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .background(store.focusedSourceID == source.id ? Color.accentColor.opacity(0.2) : Color.clear)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityAddTraits(store.focusedSourceID == source.id ? .isSelected : [])
                     .id(source.id)
                 }
                 .onChange(of: store.openRequest) { _, _ in
                     if let id = store.focusedSourceID {
                         withAnimation {
-                            proxy.scrollTo(id)
+                            proxy.scrollTo(id, anchor: .center)
                         }
                     }
                 }
