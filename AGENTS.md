@@ -19,7 +19,7 @@ Este archivo es la única fuente de verdad sobre el reparto, el contrato, el flu
 
 ## Situación actual
 
-Actualizado por el integrador en el minuto 96 (20:22 UTC). Si tu copia de este documento no trae esta sección, está atrasada: ejecuta `git fetch origin` y `git merge origin/main` antes de seguir.
+Actualizado por el integrador en el minuto 115 (20:41 UTC). Si tu copia de este documento no trae esta sección, está atrasada: ejecuta `git fetch origin` y `git merge origin/main` antes de seguir.
 
 - **Hecho:** el núcleo `DraftyCore` con sus pruebas, la versión web completa y el editor de Codex, ya integrado en `main`.
 - **Integrado en `main`:** el editor de Codex, la presentación de Muse y el servidor de Gemini. La app compila y abre en macOS.
@@ -28,6 +28,7 @@ Actualizado por el integrador en el minuto 96 (20:22 UTC). Si tu copia de este d
 - **Prioridad 1 · Antigravity (Modelo B):** la vista de demanda de la app, en `Sources/Drafty/Presentacion/`. Es lo único que falta para recorrer la demo en la Mac. Orden: notas enlazadas, lista de notas, cronología, estilos, PDF. `index.html` es la referencia de comportamiento.
 - **Prioridad 2 · Gemini (Modelo C):** el endpoint en `servidor/sugerir.js`, con la API de Anthropic en llamada directa; los detalles están en «Servidor». MCP queda para después de la demo. Si no está publicado a las 20:45 UTC e integrado a las 20:55 UTC, la demo va sin IA.
 - **Codex (Modelo A):** no añade funciones. Queda atento a los errores de compilación o fallos del editor que le pase el integrador.
+- **Caso de la demo:** Homero quiere usar un aviso de inicio de investigación de la Comisión Nacional Antimonopolio, un documento de su computadora y uno de Google Drive. El caso ficticio del oficio y el acuse sigue cargado hasta tener el texto literal de esos tres documentos.
 - **Plazos:** versión estable a las 21:11 UTC y fin a las 21:46 UTC. Desde las 21:11 UTC solo entran correcciones.
 
 ## Reparto
@@ -59,6 +60,29 @@ Homero decide el alcance, arranca las sesiones de Codex, Antigravity y Gemini, y
 - Cada agente crea y edita archivos solo en sus carpetas. Swift Package Manager recoge los archivos nuevos por sí solo, así que no hay archivo de proyecto que choque al integrar.
 - Un cambio fuera de tus carpetas, o un cambio de interfaz, se propone al integrador antes de escribirlo.
 - Antes de entregar, `swift build` y `swift test` terminan sin errores en tu copia. Fuera de macOS, `swift build` solo compila el núcleo y no dice nada de la interfaz: si trabajas en Linux, dilo en la entrega, y la interfaz no se da por buena hasta que alguien la compile en la Mac.
+
+## Diseño editorial
+
+La referencia son los informes de las grandes consultoras, como los de McKinsey. Se toman sus prácticas de maquetación, no su marca ni sus tipografías.
+
+- **Columna de lectura corta.** El texto corrido no pasa de unos 62 caracteres por línea, con interlineado amplio. Alineado a la izquierda, sin justificar.
+- **Glosas.** La fuente citada aparece al margen, junto al párrafo que la usa: número, título, página y un extracto breve. Si no hay ancho, baja debajo del párrafo.
+- **Cajas de texto.** Un párrafo del borrador que empieza con `> ` se maqueta como caja destacada. El borrador conserva el `> `.
+- **Cuadros.** La cronología va como cuadro, con etiqueta («Cuadro 1»), título y línea de fuente, y solo con filetes horizontales.
+- **Jerarquía sobria.** Rótulos pequeños en versalitas, un título grande, dos familias tipográficas como máximo y un solo color de acento.
+- **Entradas de párrafo.** «PRIMERO.», «SEGUNDO.» y similares se destacan como rótulo al inicio del párrafo.
+
+La versión web ya aplica todo esto en su estilo `editorial`, y sirve de referencia visual para la app.
+
+## Origen de las fuentes
+
+La demo quiere mostrar que se cita igual un documento de internet, uno de la computadora y uno de Google Drive.
+
+- Cada fuente lleva un origen (`web`, `computadora`, `drive` o `ejemplo`) y, si lo tiene, el enlace al documento original. El origen se muestra en el panel de fuentes y en la lista final de fuentes citadas.
+- La versión web ya permite añadir una fuente en vivo: se elige el origen, se pega el enlace y el fragmento, o se carga un archivo de texto de la computadora. El ID se genera a partir del título y cumple `[a-z0-9-]+`.
+- Una fuente puede traer fecha y hecho; con ellos entra en la cronología.
+- En la app para Mac esto todavía no existe. `Source` y `DraftyStore` son del integrador; el panel para añadir fuentes es del Modelo A.
+- El texto de un documento real se copia literal. Nadie redacta de memoria el contenido de un documento oficial.
 
 ## Memoria
 
@@ -359,7 +383,7 @@ Se recorre en la app para Mac. La versión web pasa los pasos 1 a 4, con la impr
 | Plataforma | Dos versiones: app nativa para Mac en SwiftUI, que es la principal, y versión web en `index.html`. |
 | Núcleo `DraftyCore` | Hecho. 16 pruebas pasan con Swift 6.0 en Linux. |
 | App SwiftUI | El esqueleto compila y abre la ventana en la Mac de Homero. |
-| Versión web | Completa: citar en el cursor, notas enlazadas, cronología, estilos, propuesta de IA con salida manual e impresión a PDF. Pasa `pruebas/web-demo.js`. Falta probar «Sugerir presentación» contra el endpoint real. |
+| Versión web | Completa, con el estilo editorial (glosas, cajas de texto, cuadros) y con fuentes de tres orígenes que se añaden en vivo. Pasa `pruebas/web-demo.js` (71 comprobaciones). Falta probar «Sugerir presentación» contra el endpoint real. |
 | Repositorio remoto | https://github.com/Homerototis/drafty |
 | Minuto 0 | 11 de diciembre, 18:46 UTC. El minuto 115 cae a las 20:41 UTC y el 180 a las 21:46 UTC. |
 | Editor | Entregado por Codex e integrado en `main` (`84597a6`). Compila en macOS junto con la presentación, según el informe de Gemini. Falta el recorrido manual de citar con el cursor. |
@@ -392,3 +416,4 @@ El integrador copia aquí cada entrega recibida.
 | «Reparto: Antigravity en presentación» | Antigravity sustituye a Muse como Modelo B desde el minuto 75. Trabaja en la Mac y compila la interfaz antes de entregar. El contrato no cambia. |
 | «Endpoint: API de Anthropic hoy, MCP después» | El servidor llama a la API de Anthropic sin SDK, con el modelo en `DRAFTY_MODEL`. El corte de IA pasa a las 20:55 UTC. La conexión por MCP queda descrita como siguiente paso. El contrato de `POST /sugerir` no cambia. |
 | `6559647` | Nombres de estilo: sale `moderno` y entran `editorial`, `maximalista`, `arial` y `rejilla2026`; se mantiene `clasico`. Cada versión envía su propia lista. El justificado completo queda fuera de la demo. |
+| «Versión web: diseño editorial y fuentes con origen» | Nueva sección «Diseño editorial». Las fuentes llevan origen y enlace. Un párrafo que empieza con `> ` es una caja de texto. En la versión web la cronología sale de las fuentes que traen fecha y hecho. `DraftyCore` todavía no cambia. |

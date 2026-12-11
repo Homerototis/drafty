@@ -66,7 +66,7 @@
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: minmax(280px, 1fr) minmax(240px, 320px) minmax(380px, 1.25fr);
+    grid-template-columns: minmax(260px, 0.8fr) minmax(230px, 290px) minmax(420px, 1.6fr);
     gap: 1px;
     background: var(--line);
   }
@@ -139,8 +139,36 @@
     box-shadow: 0 0 0 2px var(--accent);
   }
   .source-title { margin: 0; font-size: 0.95rem; font-weight: 600; }
-  .source-page { margin: 0 0 6px; color: var(--muted); font-size: 0.8rem; }
-  .source-excerpt { margin: 0 0 10px; }
+  .source-meta { margin: 2px 0 6px; color: var(--muted); font-size: 0.8rem; }
+  .source-meta a { color: var(--accent); }
+  .source-origin {
+    display: inline-block;
+    margin-right: 6px;
+    padding: 0 7px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+  .source-excerpt { margin: 0 0 10px; overflow-wrap: anywhere; }
+
+  .add-source { margin-top: 6px; padding: 10px 14px; border: 1px dashed var(--line); border-radius: var(--radius); }
+  .add-source summary { cursor: pointer; font-weight: 600; font-size: 0.9rem; }
+  .add-source form { display: grid; gap: 8px; margin-top: 10px; }
+  .add-source label { display: grid; gap: 3px; font-size: 0.82rem; color: var(--muted); }
+  .add-source input, .add-source select, .add-source textarea {
+    width: 100%;
+    padding: 5px 8px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: var(--panel);
+    color: var(--text);
+    font: inherit;
+  }
+  .add-source textarea { min-height: 90px; resize: vertical; }
+  .add-source .pair { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
+  .add-source-status { min-height: 1.2em; margin: 0; font-size: 0.82rem; color: var(--warn); }
 
   /* Presentación */
   .pres-toolbar {
@@ -169,26 +197,58 @@
 
   /* La hoja es un documento: fondo blanco y tinta oscura también en modo oscuro. */
   .sheet {
+    --ink: #1b1b1b;
+    --ink-soft: #5a5f66;
+    --brand: #0b3a5e;
+    --brand-2: #0b6a8f;
+    --tint: #f1f5f9;
+    --hair: #cfd8e1;
     color-scheme: light;
-    padding: 40px 44px;
+    container-type: inline-size;
+    padding: 40px 36px;
     border: 1px solid var(--line);
     border-radius: 4px;
     background: #fff;
-    color: #111;
+    color: var(--ink);
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
   }
-  .sheet h3 { margin: 0 0 4px; text-align: center; font-size: 1.15em; letter-spacing: 0.06em; }
-  .sheet .sheet-sub { margin: 0 0 22px; text-align: center; color: #555; font-size: 0.85em; }
-  .sheet h4 { margin: 22px 0 8px; font-size: 0.95em; letter-spacing: 0.05em; text-transform: uppercase; }
-  .sheet p.para { margin: 0 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .sheet .doc-kicker { margin: 0; }
+  .sheet h3 { margin: 0 0 4px; }
+  .sheet .sheet-sub { margin: 0 0 22px; color: var(--ink-soft); font-size: 0.85em; }
+  .sheet h4 { margin: 22px 0 8px; }
+  .sheet .row { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0 0 14px; }
+  .sheet p.para { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .sheet .lead { font-weight: 700; }
   .sheet .empty { color: #666; font-style: italic; }
 
-  .sheet.style-clasico { font: 16px/1.65 Georgia, "Times New Roman", serif; }
-  .sheet.style-clasico p.para { text-align: justify; text-indent: 2em; }
-  .sheet.style-moderno { font: 15px/1.6 var(--ui); }
-  .sheet.style-moderno h3 { text-align: left; letter-spacing: 0; font-size: 1.3em; }
-  .sheet.style-moderno .sheet-sub { text-align: left; }
-  .sheet.style-moderno h4 { color: #0a4f9e; }
+  /* Glosas: la fuente citada, junto al párrafo que la usa. */
+  .sheet .row-glosas { display: none; }
+  .sheet .glosa { margin: 0 0 8px; }
+  .sheet .glosa:last-child { margin-bottom: 0; }
+  .sheet .glosa-excerpt { display: block; }
+
+  /* Caja de texto: un párrafo del borrador que empieza con «> ». */
+  .sheet .caja {
+    padding: 14px 18px;
+    border-left: 4px solid var(--brand-2);
+    background: var(--tint);
+  }
+
+  /* Cuadro: la cronología, con etiqueta, título y fuente. */
+  .sheet figure.cuadro { margin: 6px 0 20px; }
+  .sheet .cuadro figcaption { margin-bottom: 8px; }
+  .sheet .cuadro-label { display: block; }
+  .sheet .cuadro-title { display: block; font-weight: 700; }
+  .sheet table.chronology { width: 100%; border-collapse: collapse; font-size: 0.9em; }
+  .sheet table.chronology th,
+  .sheet table.chronology td { padding: 7px 10px 7px 0; text-align: left; vertical-align: top; text-indent: 0; }
+  .sheet table.chronology td:first-child { white-space: nowrap; font-weight: 600; }
+  .sheet .cuadro-source { margin: 6px 0 0; color: var(--ink-soft); font-size: 0.78em; }
+
+  .sheet ol.notes { margin: 0; padding-left: 1.6em; font-size: 0.88em; }
+  .sheet ol.notes li { margin-bottom: 8px; }
+  .sheet ol.notes .note-excerpt,
+  .sheet ol.notes .note-origin { display: block; color: var(--ink-soft); overflow-wrap: anywhere; }
 
   /* Superíndice sin alterar el interlineado y con área de clic real. */
   .sheet sup { position: relative; top: -0.45em; vertical-align: baseline; font-size: 0.75em; line-height: 1; }
@@ -198,11 +258,11 @@
     border: 0;
     border-radius: 3px;
     background: none;
-    color: #0a4f9e;
+    color: var(--brand-2);
     font: inherit;
     text-align: left;
   }
-  .sheet button.note-ref { display: inline-block; min-width: 1.2em; padding: 1px 2px; font-weight: 600; line-height: 1.2; text-align: center; text-indent: 0; }
+  .sheet button.note-ref { display: inline-block; min-width: 1.2em; padding: 1px 2px; font-weight: 700; line-height: 1.2; text-align: center; text-indent: 0; }
   .sheet button.note-ref:hover,
   .sheet button.source-link:hover { text-decoration: underline; }
   .sheet .token-unknown {
@@ -214,29 +274,57 @@
     font-size: 0.85em;
   }
 
-  .sheet table.chronology { width: 100%; margin: 0 0 14px; border-collapse: collapse; font-size: 0.92em; }
-  .sheet table.chronology caption {
-    padding: 0 0 6px;
-    text-align: left;
-    font-weight: 600;
-    letter-spacing: 0.05em;
+  /* Estilo editorial: columna de lectura corta, margen para glosas, mucho aire. */
+  .sheet.style-editorial { font: 17px/1.7 Georgia, "Iowan Old Style", "Times New Roman", serif; }
+  .style-editorial .doc-kicker,
+  .style-editorial h4,
+  .style-editorial .cuadro-label {
+    font: 600 0.68em/1.3 var(--ui);
+    letter-spacing: 0.14em;
     text-transform: uppercase;
-    font-size: 0.9em;
+    color: var(--brand-2);
   }
-  .sheet table.chronology th,
-  .sheet table.chronology td {
-    padding: 6px 8px;
-    border: 1px solid #bbb;
-    text-align: left;
-    vertical-align: top;
-    text-indent: 0;
+  .style-editorial h3 { margin-top: 8px; font: 400 2em/1.15 Georgia, "Iowan Old Style", serif; letter-spacing: -0.01em; color: var(--brand); }
+  .style-editorial .sheet-sub { padding-bottom: 18px; border-bottom: 2px solid var(--brand); font-family: var(--ui); }
+  .style-editorial h4 { margin: 30px 0 12px; }
+  .style-editorial .row { margin-bottom: 18px; }
+  .style-editorial p.para { max-width: 62ch; }
+  .style-editorial .lead { font: 700 0.78em/1 var(--ui); letter-spacing: 0.08em; color: var(--brand); }
+  .style-editorial .row-glosas {
+    display: block;
+    margin-top: 8px;
+    padding-left: 12px;
+    border-left: 2px solid var(--hair);
+    color: var(--ink-soft);
+    font: 0.74em/1.45 var(--ui);
   }
-  .sheet table.chronology th { background: #f0f0f0; }
-  .sheet table.chronology td:first-child { white-space: nowrap; }
+  .style-editorial .glosa button.source-link { color: var(--brand); font-weight: 600; }
+  .style-editorial .caja { font: 0.92em/1.55 var(--ui); color: var(--brand); }
+  .style-editorial .cuadro { padding-top: 12px; border-top: 2px solid var(--brand); }
+  .style-editorial .cuadro-title { font: 700 1em/1.3 var(--ui); color: var(--brand); }
+  .style-editorial table.chronology { font-family: var(--ui); }
+  .style-editorial table.chronology th { border-bottom: 2px solid var(--ink); font-size: 0.85em; letter-spacing: 0.06em; text-transform: uppercase; }
+  .style-editorial table.chronology td { border-bottom: 1px solid var(--hair); }
+  .style-editorial ol.notes { font-family: var(--ui); }
+  @container (min-width: 620px) {
+    .style-editorial .row { grid-template-columns: minmax(0, 62ch) minmax(150px, 1fr); column-gap: 28px; }
+    .style-editorial .row-glosas { margin-top: 4px; align-self: start; }
+    .style-editorial .row.is-wide { grid-template-columns: minmax(0, 1fr); }
+  }
 
-  .sheet ol.notes { margin: 0; padding-left: 1.6em; font-size: 0.9em; }
-  .sheet ol.notes li { margin-bottom: 6px; }
-  .sheet ol.notes .note-excerpt { display: block; color: #444; }
+  /* Estilo clásico: escrito forense tradicional, notas al final. */
+  .sheet.style-clasico { font: 16px/1.65 Georgia, "Times New Roman", serif; }
+  .style-clasico .doc-kicker { display: none; }
+  .style-clasico h3 { text-align: center; font-size: 1.15em; letter-spacing: 0.06em; text-transform: uppercase; }
+  .style-clasico .sheet-sub { text-align: center; }
+  .style-clasico h4 { font-size: 0.95em; letter-spacing: 0.05em; text-transform: uppercase; }
+  .style-clasico p.para { text-align: justify; text-indent: 2em; }
+  .style-clasico .caja p.para { text-indent: 0; }
+  .style-clasico .cuadro-label { display: none; }
+  .style-clasico .cuadro-title { letter-spacing: 0.05em; text-transform: uppercase; font-size: 0.9em; }
+  .style-clasico table.chronology th,
+  .style-clasico table.chronology td { padding: 6px 8px; border: 1px solid #bbb; }
+  .style-clasico table.chronology th { background: #f0f0f0; }
 
   @media (max-width: 1000px) {
     html, body { height: auto; }
@@ -253,8 +341,8 @@
     .pane { display: block; padding: 0; overflow: visible; background: none; }
     .sheet { padding: 0; border: 0; border-radius: 0; box-shadow: none; }
     .sheet button.note-ref, .sheet button.source-link { color: #000; }
-    .sheet h4, .sheet table.chronology caption { break-after: avoid; }
-    .sheet table.chronology tr, .sheet ol.notes li { break-inside: avoid; }
+    .sheet h4, .sheet .cuadro figcaption { break-after: avoid; }
+    .sheet table.chronology tr, .sheet ol.notes li, .sheet .row, .sheet .caja { break-inside: avoid; }
   }
 </style>
 <!-- ESTILOS:FIN -->
@@ -277,29 +365,63 @@
 SEGUNDO. La respuesta al requerimiento se presentó dentro del plazo concedido.
 
 TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al estimar que no constaba en el expediente. [[resolucion-1]]</textarea>
-  <p id="ed-hint" class="hint">Coloca el cursor donde quieras la cita y pulsa «Citar aquí» en una fuente. Separa los párrafos con una línea en blanco.</p>
+  <p id="ed-hint" class="hint">Coloca el cursor donde quieras la cita y pulsa «Citar aquí» en una fuente. Separa los párrafos con una línea en blanco. Un párrafo que empieza con «&gt; » se maqueta como caja de texto.</p>
 </section>
 
 <aside id="source-pane" class="pane" aria-label="Fuentes">
   <h2>Fuentes</h2>
-  <article class="source" id="oficio-1" data-page="1" tabindex="-1">
-    <h3 class="source-title">Oficio de requerimiento · anexo 1</h3>
-    <p class="source-page">Página 1</p>
-    <p class="source-excerpt">Oficio del 6 de mayo. Se requiere a la promovente para que, en un plazo de tres días hábiles, exhiba el documento que acredite su personalidad.</p>
-    <button type="button" class="cite-button" data-cite="oficio-1">Citar aquí</button>
-  </article>
-  <article class="source" id="acuse-1" data-page="1" tabindex="-1">
-    <h3 class="source-title">Acuse de recepción · anexo 2</h3>
-    <p class="source-page">Página 1</p>
-    <p class="source-excerpt">Recibido el 9 de mayo. Respuesta al requerimiento.</p>
-    <button type="button" class="cite-button" data-cite="acuse-1">Citar aquí</button>
-  </article>
-  <article class="source" id="resolucion-1" data-page="2" tabindex="-1">
-    <h3 class="source-title">Resolución · anexo 3</h3>
-    <p class="source-page">Página 2</p>
-    <p class="source-excerpt">Resolución del 12 de mayo. Se tiene por no presentada la respuesta al requerimiento, por no constar en el expediente.</p>
-    <button type="button" class="cite-button" data-cite="resolucion-1">Citar aquí</button>
-  </article>
+  <div id="ed-sources">
+    <article class="source" id="oficio-1" data-page="1" data-origin="ejemplo" data-date="6 de mayo" data-fact="La autoridad requiere acreditar la personalidad en tres días hábiles." tabindex="-1">
+      <h3 class="source-title">Oficio de requerimiento · anexo 1</h3>
+      <p class="source-excerpt">Oficio del 6 de mayo. Se requiere a la promovente para que, en un plazo de tres días hábiles, exhiba el documento que acredite su personalidad.</p>
+    </article>
+    <article class="source" id="acuse-1" data-page="1" data-origin="ejemplo" data-date="9 de mayo" data-fact="Se presenta la respuesta al requerimiento." tabindex="-1">
+      <h3 class="source-title">Acuse de recepción · anexo 2</h3>
+      <p class="source-excerpt">Recibido el 9 de mayo. Respuesta al requerimiento.</p>
+    </article>
+    <article class="source" id="resolucion-1" data-page="2" data-origin="ejemplo" data-date="12 de mayo" data-fact="La autoridad tiene por no presentada la respuesta." tabindex="-1">
+      <h3 class="source-title">Resolución · anexo 3</h3>
+      <p class="source-excerpt">Resolución del 12 de mayo. Se tiene por no presentada la respuesta al requerimiento, por no constar en el expediente.</p>
+    </article>
+  </div>
+
+  <details class="add-source" id="ed-add">
+    <summary>Añadir fuente</summary>
+    <form id="ed-add-form" novalidate>
+      <label>Origen
+        <select id="ed-add-origin">
+          <option value="web">Internet</option>
+          <option value="computadora">Mi computadora</option>
+          <option value="drive">Google Drive</option>
+        </select>
+      </label>
+      <label id="ed-add-file-label" hidden>Archivo de texto de mi computadora
+        <input type="file" id="ed-add-file" accept=".txt,.md,.csv,text/plain,text/markdown">
+      </label>
+      <label>Título
+        <input type="text" id="ed-add-title" maxlength="140" required>
+      </label>
+      <label id="ed-add-url-label">Enlace al documento original
+        <input type="url" id="ed-add-url" placeholder="https://">
+      </label>
+      <label>Página
+        <input type="number" id="ed-add-page" min="1" value="1">
+      </label>
+      <label>Fragmento que se va a citar
+        <textarea id="ed-add-excerpt" required></textarea>
+      </label>
+      <div class="pair">
+        <label>Fecha del hecho
+          <input type="text" id="ed-add-date" placeholder="14 de septiembre">
+        </label>
+        <label>Hecho para la cronología
+          <input type="text" id="ed-add-fact">
+        </label>
+      </div>
+      <p id="ed-add-status" class="add-source-status" role="status" aria-live="polite"></p>
+      <button type="submit" class="primary">Añadir fuente</button>
+    </form>
+  </details>
 </aside>
 <!-- EDITOR:FIN · marcado -->
 
@@ -309,8 +431,8 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
   <div class="pres-toolbar">
     <label>Estilo
       <select id="pres-style">
+        <option value="editorial">Editorial</option>
         <option value="clasico">Clásico</option>
-        <option value="moderno">Moderno</option>
       </select>
     </label>
     <button type="button" id="pres-chrono-toggle">Insertar cronología</button>
@@ -326,7 +448,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     <button type="button" id="pres-proposal-dismiss">Descartar</button>
   </div>
   <p id="pres-status" class="pres-status" role="status" aria-live="polite"></p>
-  <article id="pres-document" class="sheet style-clasico" aria-label="Demanda maquetada"></article>
+  <article id="pres-document" class="sheet style-editorial" aria-label="Demanda maquetada"></article>
 </section>
 <!-- PRESENTACION:FIN · marcado -->
 
@@ -339,22 +461,84 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
 (function () {
   'use strict';
 
+  var ORIGINS = {
+    ejemplo: 'Ejemplo ficticio',
+    web: 'Internet',
+    computadora: 'Mi computadora',
+    drive: 'Google Drive'
+  };
+  var MAX_EXCERPT = 1200;
+
   var draft = document.getElementById('draft');
   var sourcePane = document.getElementById('source-pane');
+  var sourceList = document.getElementById('ed-sources');
 
   function sourceNodes() {
-    return Array.prototype.slice.call(sourcePane.querySelectorAll('.source'));
+    return Array.prototype.slice.call(sourceList.querySelectorAll('.source'));
+  }
+
+  // Solo se enlaza a direcciones http o https.
+  function safeUrl(value) {
+    try {
+      var url = new URL(String(value || '').trim());
+      return (url.protocol === 'http:' || url.protocol === 'https:') ? url.href : '';
+    } catch (error) {
+      return '';
+    }
+  }
+
+  function readSource(el) {
+    var origin = el.getAttribute('data-origin') || 'ejemplo';
+    return {
+      id: el.id,
+      title: el.querySelector('.source-title').textContent.trim(),
+      page: Number(el.getAttribute('data-page')) || 1,
+      excerpt: el.querySelector('.source-excerpt').textContent.trim(),
+      origin: origin,
+      originLabel: ORIGINS[origin] || origin,
+      url: safeUrl(el.getAttribute('data-url')),
+      date: el.getAttribute('data-date') || '',
+      fact: el.getAttribute('data-fact') || ''
+    };
   }
 
   function readSources() {
-    return sourceNodes().map(function (el) {
-      return {
-        id: el.id,
-        title: el.querySelector('.source-title').textContent.trim(),
-        page: Number(el.getAttribute('data-page')),
-        excerpt: el.querySelector('.source-excerpt').textContent.trim()
-      };
-    });
+    return sourceNodes().map(readSource);
+  }
+
+  // Completa cada fuente con su origen, su página, el enlace y el botón de cita.
+  function decorate(el) {
+    var source = readSource(el);
+    var meta = el.querySelector('.source-meta');
+    if (!meta) {
+      meta = document.createElement('p');
+      meta.className = 'source-meta';
+      el.insertBefore(meta, el.querySelector('.source-excerpt'));
+    }
+    meta.textContent = '';
+    var badge = document.createElement('span');
+    badge.className = 'source-origin';
+    badge.textContent = source.originLabel;
+    meta.appendChild(badge);
+    meta.appendChild(document.createTextNode('Página ' + source.page));
+    if (source.url) {
+      meta.appendChild(document.createTextNode(' · '));
+      var link = document.createElement('a');
+      link.href = source.url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = 'Abrir original';
+      meta.appendChild(link);
+    }
+    if (!el.querySelector('.cite-button')) {
+      var button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'cite-button';
+      button.setAttribute('data-cite', el.id);
+      button.textContent = 'Citar aquí';
+      button.setAttribute('aria-label', 'Citar aquí: ' + source.title);
+      el.appendChild(button);
+    }
   }
 
   function notifyDraftChange() {
@@ -392,6 +576,107 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     return true;
   }
 
+  // Un ID estable y único con la forma que exige el token: [a-z0-9-]+.
+  function makeId(title) {
+    var base = title.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
+      .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 24).replace(/-+$/, '') || 'fuente';
+    var n = 1;
+    while (document.getElementById(base + '-' + n)) { n += 1; }
+    return base + '-' + n;
+  }
+
+  // Añade una fuente al panel. Devuelve su ID, o '' si faltan datos.
+  function addSource(data) {
+    var title = String(data.title || '').trim();
+    var excerpt = String(data.excerpt || '').trim();
+    if (!title || !excerpt) { return ''; }
+    var el = document.createElement('article');
+    el.className = 'source';
+    el.id = makeId(title);
+    el.tabIndex = -1;
+    el.setAttribute('data-page', String(Math.max(1, parseInt(data.page, 10) || 1)));
+    el.setAttribute('data-origin', Object.prototype.hasOwnProperty.call(ORIGINS, data.origin) ? data.origin : 'web');
+    var url = safeUrl(data.url);
+    if (url) { el.setAttribute('data-url', url); }
+    var date = String(data.date || '').trim();
+    var fact = String(data.fact || '').trim();
+    if (date && fact) {
+      el.setAttribute('data-date', date);
+      el.setAttribute('data-fact', fact);
+    }
+    var heading = document.createElement('h3');
+    heading.className = 'source-title';
+    heading.textContent = title;
+    var body = document.createElement('p');
+    body.className = 'source-excerpt';
+    body.textContent = excerpt;
+    el.appendChild(heading);
+    el.appendChild(body);
+    sourceList.appendChild(el);
+    decorate(el);
+    notifyDraftChange();
+    return el.id;
+  }
+
+  // Formulario «Añadir fuente».
+  var form = document.getElementById('ed-add-form');
+  var field = function (name) { return document.getElementById('ed-add-' + name); };
+  var addStatus = field('status');
+
+  function syncOriginFields() {
+    var origin = field('origin').value;
+    document.getElementById('ed-add-file-label').hidden = origin !== 'computadora';
+    document.getElementById('ed-add-url-label').hidden = origin === 'computadora';
+  }
+
+  field('origin').addEventListener('change', syncOriginFields);
+  field('file').addEventListener('change', function () {
+    var file = field('file').files[0];
+    if (!file) { return; }
+    var looksLikeText = /^text\//.test(file.type) || /\.(txt|md|csv)$/i.test(file.name);
+    if (!looksLikeText) {
+      addStatus.textContent = 'Por ahora solo se leen archivos de texto. Pega el fragmento a mano.';
+      return;
+    }
+    file.text().then(function (text) {
+      var clean = text.replace(/\r\n/g, '\n').trim();
+      field('excerpt').value = clean.slice(0, MAX_EXCERPT);
+      if (!field('title').value.trim()) { field('title').value = file.name.replace(/\.[^.]+$/, ''); }
+      addStatus.textContent = clean.length > MAX_EXCERPT
+        ? 'Se cargó el inicio del archivo. Deja solo el fragmento que vas a citar.'
+        : 'Archivo cargado. Revisa el fragmento antes de añadirlo.';
+    }).catch(function () {
+      addStatus.textContent = 'No se pudo leer el archivo.';
+    });
+  });
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    var origin = field('origin').value;
+    var rawUrl = origin === 'computadora' ? '' : field('url').value.trim();
+    if (rawUrl && !safeUrl(rawUrl)) {
+      addStatus.textContent = 'El enlace debe empezar por http:// o https://.';
+      return;
+    }
+    var id = addSource({
+      title: field('title').value,
+      excerpt: field('excerpt').value,
+      page: field('page').value,
+      origin: origin,
+      url: rawUrl,
+      date: field('date').value,
+      fact: field('fact').value
+    });
+    if (!id) {
+      addStatus.textContent = 'Escribe al menos el título y el fragmento.';
+      return;
+    }
+    form.reset();
+    syncOriginFields();
+    addStatus.textContent = '';
+    document.getElementById('ed-add').open = false;
+    openSource(id);
+  });
+
   sourcePane.addEventListener('mousedown', function (event) {
     // Evita que el clic en el botón le quite la selección visible al borrador.
     if (event.target.closest('.cite-button')) { event.preventDefault(); }
@@ -402,12 +687,16 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
   });
   draft.addEventListener('input', notifyDraftChange);
 
+  sourceNodes().forEach(decorate);
+  syncOriginFields();
+
   window.drafty = {
     getDraft: function () {
       return { text: draft.value, sources: readSources() };
     },
     openSource: openSource,
-    cite: cite
+    cite: cite,
+    addSource: addSource
   };
 })();
 </script>
@@ -420,19 +709,14 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
 
   var ENDPOINT = 'http://localhost:8787/sugerir';
   var TIMEOUT_MS = 10000;
+  var GLOSA_CHARS = 120;
   var STYLES = [
-    { id: 'clasico', label: 'Clásico' },
-    { id: 'moderno', label: 'Moderno' }
-  ];
-  // Hechos de la cronología, cada uno con el ID de su fuente.
-  var CHRONOLOGY = [
-    { date: '6 de mayo', summary: 'La autoridad requiere acreditar la personalidad en tres días hábiles.', sourceId: 'oficio-1' },
-    { date: '9 de mayo', summary: 'Se presenta la respuesta al requerimiento.', sourceId: 'acuse-1' },
-    { date: '12 de mayo', summary: 'La autoridad tiene por no presentada la respuesta.', sourceId: 'resolucion-1' }
+    { id: 'editorial', label: 'Editorial' },
+    { id: 'clasico', label: 'Clásico' }
   ];
 
   // Estado de la presentación. Nunca se escribe en el borrador.
-  var state = { style: 'clasico', chronologyAfter: null, proposal: null };
+  var state = { style: 'editorial', chronologyAfter: null, proposal: null };
 
   var doc = document.getElementById('pres-document');
   var styleSelect = document.getElementById('pres-style');
@@ -473,8 +757,12 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     draft.sources.forEach(function (source) { byId[source.id] = source; });
     var numbers = {};
     var notes = [];
-    var paragraphs = splitParagraphs(draft.text).map(function (paragraph) {
+    var paragraphs = splitParagraphs(draft.text).map(function (raw) {
+      // Un párrafo que empieza con «> » es una caja de texto.
+      var isBox = /^>[ \t]?/.test(raw);
+      var paragraph = isBox ? raw.replace(/^>[ \t]?/, '') : raw;
       var segments = [];
+      var cited = [];
       var pattern = /\[\[([a-z0-9-]+)\]\]/g;
       var last = 0;
       var match;
@@ -491,15 +779,16 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
             numbers[id] = notes.length;
           }
           segments.push({ kind: 'note', number: numbers[id], source: byId[id] });
+          if (cited.indexOf(numbers[id]) === -1) { cited.push(numbers[id]); }
         } else {
           segments.push({ kind: 'unknown', token: match[0] });
         }
         last = pattern.lastIndex;
       }
       if (last < paragraph.length) { segments.push({ kind: 'text', text: paragraph.slice(last) }); }
-      return segments;
+      return { segments: segments, isBox: isBox, cited: cited };
     });
-    return { paragraphs: paragraphs, notes: notes, sourcesById: byId };
+    return { paragraphs: paragraphs, notes: notes };
   }
 
   function sourceLabel(source) {
@@ -514,10 +803,19 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     return button;
   }
 
-  function chronologyTable(sourcesById) {
+  // Los hechos de la cronología salen de las fuentes que traen fecha y hecho.
+  function chronologyFacts(sources) {
+    return sources.filter(function (source) { return source.date && source.fact; });
+  }
+
+  function chronologyFigure(sources) {
+    var figure = el('figure', 'cuadro');
+    figure.id = 'pres-chronology';
+    var caption = el('figcaption');
+    caption.appendChild(el('span', 'cuadro-label', 'Cuadro 1'));
+    caption.appendChild(el('span', 'cuadro-title', 'Cronología de hechos'));
+    figure.appendChild(caption);
     var table = el('table', 'chronology');
-    table.id = 'pres-chronology';
-    table.appendChild(el('caption', '', 'Cronología de hechos'));
     var head = table.createTHead().insertRow();
     ['Fecha', 'Hecho', 'Fuente'].forEach(function (title) {
       var th = el('th', '', title);
@@ -525,26 +823,81 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
       head.appendChild(th);
     });
     var body = table.createTBody();
-    CHRONOLOGY.forEach(function (fact) {
+    chronologyFacts(sources).forEach(function (source) {
       var row = body.insertRow();
-      row.insertCell().textContent = fact.date;
-      row.insertCell().textContent = fact.summary;
-      var cell = row.insertCell();
-      var source = sourcesById[fact.sourceId];
-      // Se valida el ID antes de enlazar.
-      if (source) {
-        cell.appendChild(sourceButton(source, 'source-link', sourceLabel(source)));
+      row.insertCell().textContent = source.date;
+      row.insertCell().textContent = source.fact;
+      row.insertCell().appendChild(sourceButton(source, 'source-link', sourceLabel(source)));
+    });
+    figure.appendChild(table);
+    figure.appendChild(el('p', 'cuadro-source', 'Fuente: documentos citados en este escrito.'));
+    return figure;
+  }
+
+  function shorten(text) {
+    if (text.length <= GLOSA_CHARS) { return text; }
+    return text.slice(0, GLOSA_CHARS).replace(/\s+\S*$/, '') + '…';
+  }
+
+  function paragraphRow(paragraph, notes) {
+    var row = el('div', 'row');
+    var p = el('p', 'para');
+    paragraph.segments.forEach(function (segment, index) {
+      if (segment.kind === 'text') {
+        // «PRIMERO.», «SEGUNDO.»… se destacan como entrada del párrafo.
+        var lead = index === 0 ? /^([A-ZÁÉÍÓÚÜÑ]{3,}\.)(\s)/.exec(segment.text) : null;
+        if (lead) {
+          p.appendChild(el('span', 'lead', lead[1]));
+          p.appendChild(document.createTextNode(segment.text.slice(lead[1].length)));
+        } else {
+          p.appendChild(document.createTextNode(segment.text));
+        }
+      } else if (segment.kind === 'note') {
+        var sup = el('sup');
+        sup.appendChild(sourceButton(
+          segment.source, 'note-ref', String(segment.number),
+          'Nota ' + segment.number + ': ' + sourceLabel(segment.source)
+        ));
+        p.appendChild(sup);
       } else {
-        cell.appendChild(el('span', 'token-unknown', fact.sourceId));
+        var mark = el('span', 'token-unknown', segment.token);
+        mark.title = 'Esta cita no corresponde a ninguna fuente.';
+        p.appendChild(mark);
       }
     });
-    return table;
+    if (paragraph.isBox) {
+      var box = el('div', 'caja');
+      box.appendChild(p);
+      row.appendChild(box);
+    } else {
+      row.appendChild(p);
+    }
+    if (paragraph.cited.length) {
+      var aside = el('aside', 'row-glosas');
+      aside.setAttribute('aria-label', 'Fuentes de este párrafo');
+      paragraph.cited.forEach(function (number) {
+        var source = notes[number - 1].source;
+        var glosa = el('p', 'glosa');
+        glosa.appendChild(sourceButton(source, 'source-link', number + '. ' + sourceLabel(source)));
+        glosa.appendChild(el('span', 'glosa-excerpt', '«' + shorten(source.excerpt) + '»'));
+        aside.appendChild(glosa);
+      });
+      row.appendChild(aside);
+    }
+    return row;
+  }
+
+  function wideRow(node) {
+    var row = el('div', 'row is-wide');
+    row.appendChild(node);
+    return row;
   }
 
   function render() {
     var draft = window.drafty.getDraft();
     var view = interpret(draft);
     var count = view.paragraphs.length;
+    var hasFacts = chronologyFacts(draft.sources).length > 0;
 
     if (state.chronologyAfter !== null && count > 0 && state.chronologyAfter > count - 1) {
       state.chronologyAfter = count - 1;
@@ -552,61 +905,49 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
 
     doc.className = 'sheet style-' + state.style;
     doc.textContent = '';
-    doc.appendChild(el('h3', '', 'ESCRITO DE DEMANDA'));
+    doc.appendChild(el('p', 'doc-kicker', 'Borrador de trabajo'));
+    doc.appendChild(el('h3', '', 'Escrito de demanda'));
     doc.appendChild(el('p', 'sheet-sub', 'Caso ficticio para demostración'));
     doc.appendChild(el('h4', '', 'Hechos'));
 
     if (count === 0) {
       doc.appendChild(el('p', 'empty', 'El borrador está vacío.'));
     }
+    var showChronology = state.chronologyAfter !== null && hasFacts;
     var chronologyPlaced = false;
-    view.paragraphs.forEach(function (segments, index) {
-      var p = el('p', 'para');
-      segments.forEach(function (segment) {
-        if (segment.kind === 'text') {
-          p.appendChild(document.createTextNode(segment.text));
-        } else if (segment.kind === 'note') {
-          var sup = el('sup');
-          sup.appendChild(sourceButton(
-            segment.source, 'note-ref', String(segment.number),
-            'Nota ' + segment.number + ': ' + sourceLabel(segment.source)
-          ));
-          p.appendChild(sup);
-        } else {
-          var mark = el('span', 'token-unknown', segment.token);
-          mark.title = 'Esta cita no corresponde a ninguna fuente.';
-          p.appendChild(mark);
-        }
-      });
-      doc.appendChild(p);
-      if (state.chronologyAfter === index) {
-        doc.appendChild(chronologyTable(view.sourcesById));
+    view.paragraphs.forEach(function (paragraph, index) {
+      doc.appendChild(paragraphRow(paragraph, view.notes));
+      if (showChronology && state.chronologyAfter === index) {
+        doc.appendChild(wideRow(chronologyFigure(draft.sources)));
         chronologyPlaced = true;
       }
     });
-    if (state.chronologyAfter !== null && !chronologyPlaced) {
-      doc.appendChild(chronologyTable(view.sourcesById));
+    if (showChronology && !chronologyPlaced) {
+      doc.appendChild(wideRow(chronologyFigure(draft.sources)));
     }
 
     if (view.notes.length) {
-      doc.appendChild(el('h4', '', 'Notas'));
+      doc.appendChild(el('h4', '', 'Fuentes citadas'));
       var list = el('ol', 'notes');
       view.notes.forEach(function (note) {
         var item = el('li');
         item.appendChild(sourceButton(note.source, 'source-link', sourceLabel(note.source) + '.'));
         item.appendChild(el('span', 'note-excerpt', '«' + note.source.excerpt + '»'));
+        item.appendChild(el('span', 'note-origin',
+          note.source.originLabel + (note.source.url ? ' · ' + note.source.url : '')));
         list.appendChild(item);
       });
       doc.appendChild(list);
     }
 
-    renderControls(count);
+    renderControls(count, hasFacts);
   }
 
-  function renderControls(count) {
+  function renderControls(count, hasFacts) {
     var hasChronology = state.chronologyAfter !== null;
     styleSelect.value = state.style;
     chronoToggle.textContent = hasChronology ? 'Quitar cronología' : 'Insertar cronología';
+    chronoToggle.disabled = !hasFacts && !hasChronology;
     chronoWhere.hidden = !hasChronology || count === 0;
     chronoAfter.textContent = '';
     for (var index = 0; index < count; index += 1) {

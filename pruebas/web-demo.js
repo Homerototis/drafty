@@ -23,9 +23,9 @@ const server = http.createServer((req, res) => {
     lastRequest = JSON.parse(body);
     if (mode === '502') { res.writeHead(502, cors); return res.end('{}'); }
     if (mode === 'slow') { return; }
-    const payload = mode === 'valid' ? { style: 'moderno', chronologyAfterParagraph: 1 }
+    const payload = mode === 'valid' ? { style: 'clasico', chronologyAfterParagraph: 1 }
       : mode === 'badstyle' ? { style: 'barroco', chronologyAfterParagraph: 1 }
-      : mode === 'badpara' ? { style: 'moderno', chronologyAfterParagraph: 9 }
+      : mode === 'badpara' ? { style: 'clasico', chronologyAfterParagraph: 9 }
       : 'nada';
     res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }); res.end(JSON.stringify(payload));
   });
@@ -50,6 +50,17 @@ const server = http.createServer((req, res) => {
   ok('inicial: sin cronología', await page.$('#pres-chronology') === null);
   ok('inicial: propuesta y selector de párrafo ocultos de verdad', await page.evaluate(() => ['pres-proposal', 'pres-chrono-where'].every(id => getComputedStyle(document.getElementById(id)).display === 'none')));
   ok('inicial: la llamada de nota va pegada al texto', await page.$eval('#pres-document p.para', e => e.textContent.endsWith('personalidad.1')));
+
+  // Diseño editorial: glosas, entrada de párrafo y origen de las fuentes
+  ok('editorial: estilo por defecto', await page.$eval('#pres-document', e => e.classList.contains('style-editorial')));
+  ok('editorial: glosa junto al párrafo que cita', await page.evaluate(() => { const g = document.querySelector('#pres-document .row .row-glosas'); return g && getComputedStyle(g).display !== 'none' && g.textContent.includes('1. Oficio de requerimiento · anexo 1, p. 1') && g.closest('.row').querySelector('p.para').textContent.startsWith('PRIMERO.'); }));
+  ok('editorial: glosa al margen cuando hay ancho', await page.evaluate(() => { const r = document.querySelector('#pres-document .row'); const p = r.querySelector('p.para').getBoundingClientRect(); const g = r.querySelector('.row-glosas').getBoundingClientRect(); return g.left >= p.right; }));
+  ok('editorial: párrafo sin cita no lleva glosa', await page.evaluate(() => document.querySelectorAll('#pres-document .row')[1].querySelector('.row-glosas') === null));
+  ok('editorial: entrada de párrafo destacada', (await page.$$eval('#pres-document .lead', n => n.map(x => x.textContent))).join() === 'PRIMERO.,SEGUNDO.,TERCERO.');
+  ok('editorial: columna de lectura de 62 caracteres como máximo', await page.evaluate(() => { const p = document.querySelector('#pres-document p.para'); const ch = parseFloat(getComputedStyle(p).fontSize) * 0.5; return p.getBoundingClientRect().width <= 62 * ch * 1.15; }));
+  await page.click('#pres-document .row-glosas button');
+  ok('editorial: la glosa abre su fuente', await page.evaluate(() => document.activeElement.id) === 'oficio-1');
+  ok('fuentes: cada una muestra su origen y su botón', await page.evaluate(() => [...document.querySelectorAll('.source')].every(s => s.querySelector('.source-origin').textContent === 'Ejemplo ficticio' && s.querySelector('.cite-button'))));
 
   // 1. Escribir en medio y citar el acuse al final de la frase
   const anchor = 'dentro del plazo concedido.';
@@ -80,15 +91,17 @@ const server = http.createServer((req, res) => {
   const beforeChrono = await draftValue();
   await page.click('#pres-chrono-toggle');
   ok('3: cronología con tres filas', (await page.$$('#pres-chronology tbody tr')).length === 3);
-  ok('3: tras el último párrafo por defecto', await page.evaluate(() => { const t = document.getElementById('pres-chronology'); const paras = [...document.querySelectorAll('#pres-document p.para')]; return t.previousElementSibling === paras[paras.length - 1]; }));
+  ok('3: tras el último párrafo por defecto', await page.evaluate(() => { const t = document.getElementById('pres-chronology'); const paras = [...document.querySelectorAll('#pres-document p.para')]; return t.closest('.row').previousElementSibling.contains(paras[paras.length - 1]); }));
   await page.selectOption('#pres-chrono-after', '0');
-  ok('3: se mueve tras el párrafo 1', await page.evaluate(() => document.getElementById('pres-chronology').previousElementSibling === document.querySelector('#pres-document p.para')));
+  ok('3: se mueve tras el párrafo 1', await page.evaluate(() => document.getElementById('pres-chronology').closest('.row').previousElementSibling.contains(document.querySelector('#pres-document p.para'))));
   await page.click('.note-ref[data-source-id="oficio-1"]');
   await page.click('#pres-chronology button[data-source-id="acuse-1"]');
   ok('3: la fila abre el acuse', await page.evaluate(() => document.activeElement.id === 'acuse-1' && document.querySelectorAll('.source.is-focused').length === 1));
   ok('3: la fila muestra título y página', (await page.$eval('#pres-chronology button[data-source-id="acuse-1"]', e => e.textContent)) === 'Acuse de recepción · anexo 2, p. 1');
-  await page.selectOption('#pres-style', 'moderno');
-  ok('3: cambia el estilo', await page.$eval('#pres-document', e => e.classList.contains('style-moderno')));
+  await page.selectOption('#pres-style', 'clasico');
+  ok('3: cambia el estilo', await page.$eval('#pres-document', e => e.classList.contains('style-clasico')));
+  ok('3: el estilo clásico no muestra glosas', await page.$$eval('.row-glosas', n => n.every(x => getComputedStyle(x).display === 'none')));
+  await page.selectOption('#pres-style', 'editorial');
   ok('3: el borrador no cambia con la presentación', (await draftValue()) === beforeChrono);
 
   // 4. Impresión
@@ -129,6 +142,60 @@ const server = http.createServer((req, res) => {
   ok('6: citar con teclado', (await draftValue()) === '[[acuse-1]][[oficio-1]]uno dos tres[[resolucion-1]]' && await page.evaluate(() => document.activeElement.id) === 'draft', await draftValue());
   ok('6: openSource con ID inexistente devuelve false', await page.evaluate(() => window.drafty.openSource('nope')) === false);
 
+  // 6b. Caja de texto
+  await page.$eval('#draft', e => { e.focus(); e.select(); });
+  await page.keyboard.type('Uno.');
+  await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
+  await page.keyboard.type('> Idea central del escrito. [[acuse-1]]');
+  ok('caja: el párrafo con «> » se maqueta como caja', await page.evaluate(() => { const c = document.querySelectorAll('#pres-document .caja'); return c.length === 1 && c[0].textContent === 'Idea central del escrito.1'; }));
+  ok('caja: el borrador conserva el «> »', (await draftValue()).includes('> Idea central'));
+
+  // 6c. Añadir fuentes: internet, mi computadora y Google Drive
+  await page.reload();
+  await page.click('#ed-add summary');
+  await page.fill('#ed-add-title', 'Aviso de inicio · Autoridad Investigadora');
+  await page.fill('#ed-add-url', 'javascript:alert(1)');
+  await page.fill('#ed-add-excerpt', 'Se inicia la investigación de oficio.');
+  await page.click('#ed-add-form button[type=submit]');
+  ok('añadir: rechaza un enlace que no es http', (await page.$eval('#ed-add-status', e => e.textContent)).includes('http') && (await page.$$('.source')).length === 3);
+  await page.fill('#ed-add-url', 'https://example.org/aviso');
+  await page.fill('#ed-add-page', '2');
+  await page.fill('#ed-add-date', '14 de septiembre');
+  await page.fill('#ed-add-fact', 'Se publica el aviso de inicio.');
+  await page.click('#ed-add-form button[type=submit]');
+  const webId = 'aviso-de-inicio-autorida-1';
+  ok('añadir: fuente de internet con ID válido', await page.evaluate(id => { const s = document.getElementById(id); return !!s && /^[a-z0-9-]+$/.test(id) && s.querySelector('.source-origin').textContent === 'Internet' && s.querySelector('.source-meta a').href === 'https://example.org/aviso' && s.querySelector('.source-meta a').rel.includes('noopener') && document.activeElement === s; }, webId), await page.$$eval('.source', n => n.map(x => x.id)));
+  ok('añadir: getDraft la incluye', await page.evaluate(id => { const s = window.drafty.getDraft().sources.find(x => x.id === id); return s && s.page === 2 && s.origin === 'web' && s.excerpt === 'Se inicia la investigación de oficio.'; }, webId));
+  await page.$eval('#draft', e => { e.focus(); e.setSelectionRange(e.value.length, e.value.length); });
+  await page.click('#' + webId + ' .cite-button');
+  ok('añadir: se puede citar y aparece como nota 3', (await draftValue()).endsWith('[[' + webId + ']]') && (await page.$$eval('.note-ref', b => b.map(x => x.textContent))).join() === '1,2,3');
+  ok('añadir: la lista final muestra origen y enlace', (await page.$$eval('ol.notes .note-origin', n => n.map(x => x.textContent))).pop() === 'Internet · https://example.org/aviso');
+  await page.click('#pres-chrono-toggle');
+  ok('añadir: su hecho entra en la cronología', (await page.$$('#pres-chronology tbody tr')).length === 4 && (await page.$eval('#pres-chronology tbody tr:last-child', e => e.textContent)).includes('Se publica el aviso de inicio.'));
+  await page.click('#ed-add summary');
+  await page.selectOption('#ed-add-origin', 'computadora');
+  ok('añadir: «Mi computadora» pide archivo y no enlace', await page.evaluate(() => !document.getElementById('ed-add-file-label').hidden && document.getElementById('ed-add-url-label').hidden));
+  const localFile = path.join(OUT, 'Contrato de suministro.txt');
+  fs.writeFileSync(localFile, 'CLÁUSULA SEXTA. El proveedor entregará los vales dentro de los cinco días siguientes al pedido.\n');
+  await page.setInputFiles('#ed-add-file', localFile);
+  await page.waitForFunction(() => document.getElementById('ed-add-excerpt').value.length > 0);
+  ok('añadir: lee el archivo de la computadora', await page.evaluate(() => document.getElementById('ed-add-title').value === 'Contrato de suministro' && document.getElementById('ed-add-excerpt').value.startsWith('CLÁUSULA SEXTA.')));
+  await page.click('#ed-add-form button[type=submit]');
+  ok('añadir: fuente de mi computadora sin enlace', await page.evaluate(() => { const s = document.getElementById('contrato-de-suministro-1'); return !!s && s.querySelector('.source-origin').textContent === 'Mi computadora' && !s.querySelector('.source-meta a'); }));
+  await page.click('#ed-add summary');
+  await page.selectOption('#ed-add-origin', 'drive');
+  await page.fill('#ed-add-title', 'Minuta de reunión');
+  await page.fill('#ed-add-url', 'https://docs.google.com/document/d/abc/edit');
+  await page.fill('#ed-add-excerpt', 'Se acordó responder el requerimiento.');
+  await page.click('#ed-add-form button[type=submit]');
+  ok('añadir: fuente de Google Drive con enlace', await page.evaluate(() => { const s = document.getElementById('minuta-de-reunion-1'); return !!s && s.querySelector('.source-origin').textContent === 'Google Drive' && s.querySelector('.source-meta a').href.startsWith('https://docs.google.com/'); }));
+  await page.click('#ed-add summary');
+  await page.fill('#ed-add-title', 'Minuta de reunión');
+  await page.fill('#ed-add-excerpt', '<img src=x onerror=alert(1)> texto');
+  await page.click('#ed-add-form button[type=submit]');
+  ok('añadir: IDs únicos y el contenido se trata como texto', await page.evaluate(() => { const s = document.getElementById('minuta-de-reunion-2'); return !!s && s.querySelector('img') === null && s.querySelector('.source-excerpt').textContent.startsWith('<img'); }));
+  await page.screenshot({ path: path.join(OUT, 'web-fuentes.png') });
+
   // 7. Borrador vacío
   await page.$eval('#draft', e => { e.focus(); e.select(); });
   await page.keyboard.press('Backspace');
@@ -142,16 +209,16 @@ const server = http.createServer((req, res) => {
   mode = 'valid';
   await page.click('#pres-suggest');
   await page.waitForSelector('#pres-proposal:not([hidden])');
-  ok('8: petición con las claves del contrato', JSON.stringify(Object.keys(lastRequest)) === '["text","sourceIds","styles","paragraphCount"]' && lastRequest.paragraphCount === 3 && lastRequest.text === start && JSON.stringify(lastRequest.styles) === '["clasico","moderno"]', lastRequest);
-  ok('8: muestra la propuesta sin aplicarla', (await page.$eval('#pres-proposal-text', e => e.textContent)) === 'Propuesta: estilo Moderno, con la cronología después del párrafo 2.' && await page.$('#pres-chronology') === null && await page.$eval('#pres-document', e => e.classList.contains('style-clasico')));
+  ok('8: petición con las claves del contrato', JSON.stringify(Object.keys(lastRequest)) === '["text","sourceIds","styles","paragraphCount"]' && lastRequest.paragraphCount === 3 && lastRequest.text === start && JSON.stringify(lastRequest.styles) === '["editorial","clasico"]', lastRequest);
+  ok('8: muestra la propuesta sin aplicarla', (await page.$eval('#pres-proposal-text', e => e.textContent)) === 'Propuesta: estilo Clásico, con la cronología después del párrafo 2.' && await page.$('#pres-chronology') === null && await page.$eval('#pres-document', e => e.classList.contains('style-editorial')));
   await page.screenshot({ path: path.join(OUT, 'web-proposal.png') });
   await page.click('#pres-proposal-apply');
-  ok('8: aplicar pone estilo y cronología', await page.evaluate(() => document.getElementById('pres-document').classList.contains('style-moderno') && document.getElementById('pres-chronology').previousElementSibling === document.querySelectorAll('#pres-document p.para')[1] && document.getElementById('pres-proposal').hidden));
+  ok('8: aplicar pone estilo y cronología', await page.evaluate(() => document.getElementById('pres-document').classList.contains('style-clasico') && document.getElementById('pres-chronology').closest('.row').previousElementSibling.contains(document.querySelectorAll('#pres-document p.para')[1]) && document.getElementById('pres-proposal').hidden));
   ok('8: el borrador sigue igual', (await draftValue()) === start);
   await page.reload();
   await page.click('#pres-suggest'); await page.waitForSelector('#pres-proposal:not([hidden])');
   await page.click('#pres-proposal-dismiss');
-  ok('8: descartar no cambia nada', await page.evaluate(() => document.getElementById('pres-chronology') === null && document.getElementById('pres-document').classList.contains('style-clasico')));
+  ok('8: descartar no cambia nada', await page.evaluate(() => document.getElementById('pres-chronology') === null && document.getElementById('pres-document').classList.contains('style-editorial')));
   for (const [m, text] of [['badstyle', 'respuesta no válida'], ['badpara', 'respuesta no válida'], ['garbage', 'respuesta no válida'], ['502', 'estado 502']]) {
     mode = m;
     await page.click('#pres-suggest');
@@ -183,7 +250,7 @@ const server = http.createServer((req, res) => {
   await page.click('.note-ref[data-source-id="acuse-1"]');
   await page.screenshot({ path: path.join(OUT, 'web-light.png') });
   const dark = await browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark' });
-  await dark.goto(URL); await dark.click('#pres-chrono-toggle'); await dark.selectOption('#pres-style', 'moderno'); await dark.click('.note-ref[data-source-id="oficio-1"]');
+  await dark.goto(URL); await dark.click('#pres-chrono-toggle'); await dark.selectOption('#pres-style', 'clasico'); await dark.click('.note-ref[data-source-id="oficio-1"]');
   await dark.screenshot({ path: path.join(OUT, 'web-dark.png') });
   const narrow = await browser.newPage({ viewport: { width: 420, height: 800 } });
   await narrow.goto(URL); await narrow.click('#pres-chrono-toggle');
