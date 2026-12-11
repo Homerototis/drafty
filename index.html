@@ -1725,6 +1725,19 @@
     .style-casa .cuadro-label, .style-casa .imagen-marco { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   }
 
+  /* Línea de tiempo del cuadro de cronología. */
+  .sheet .linea-tiempo { display: block; width: 100%; height: auto; margin: 4px 0 12px; overflow: visible; }
+  .sheet .lt-eje { stroke: currentColor; stroke-width: 2; }
+  .sheet .lt-marca { stroke: currentColor; stroke-width: 1; stroke-dasharray: 2 3; }
+  .sheet .lt-punto { fill: #2b6cf6; stroke: #fff; stroke-width: 3; }
+  .sheet .lt-punto-1 { fill: #0fd6c8; }
+  .sheet .lt-punto-2 { fill: #d957d6; }
+  .sheet .lt-punto-3 { fill: #1b33b5; }
+  .sheet .lt-fecha { fill: currentColor; font: 700 15px/1 Georgia, "Times New Roman", serif; }
+  .sheet .lt-hecho { fill: currentColor; font: 400 12px/1 system-ui, -apple-system, "Segoe UI", sans-serif; opacity: 0.8; }
+  .style-accesible .lt-fecha { font: 700 15px/1 Verdana, Arial, sans-serif; }
+  .style-accesible .lt-hecho { font-size: 13px; opacity: 1; }
+
   /* Plan del director editorial: vista de revisión y cita destacada. */
   .plan-extra { flex: 1 1 100%; font-size: 0.88rem; }
   .plan-extra p { margin: 0 0 6px; }
@@ -2873,6 +2886,43 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     return facts;
   }
 
+  // Línea de tiempo en SVG: cada hecho, un punto colocado según su fecha.
+  function timeline(facts) {
+    var NS = 'http://www.w3.org/2000/svg';
+    function node(name, attrs, text) {
+      var n = document.createElementNS(NS, name);
+      Object.keys(attrs).forEach(function (key) { n.setAttribute(key, attrs[key]); });
+      if (text !== undefined) { n.textContent = text; }
+      return n;
+    }
+    function dayNumber(text) {
+      var match = /(\d{1,2}) de ([a-záéíóú]+)(?: de (\d{4}))?/i.exec(text || '');
+      if (!match || !MONTH_NUMBERS[match[2].toLowerCase()]) { return null; }
+      return Date.UTC(Number(match[3]) || 2000, MONTH_NUMBERS[match[2].toLowerCase()] - 1, Number(match[1])) / 86400000;
+    }
+    var width = 800;
+    var left = 70;
+    var right = width - 70;
+    var days = facts.map(function (fact) { return dayNumber(fact.date); });
+    var byDate = facts.length > 1 && days.every(function (d) { return d !== null; }) && days[days.length - 1] > days[0];
+    var svg = node('svg', { viewBox: '0 0 ' + width + ' 150', 'class': 'linea-tiempo', role: 'img' });
+    svg.setAttribute('aria-label', 'Línea de tiempo: ' + facts.map(function (fact) { return fact.date + ', ' + fact.fact; }).join('; '));
+    svg.appendChild(node('line', { x1: left, y1: 70, x2: right, y2: 70, 'class': 'lt-eje' }));
+    facts.forEach(function (fact, index) {
+      var ratio = facts.length === 1 ? 0.5 : (byDate ? (days[index] - days[0]) / (days[days.length - 1] - days[0]) : index / (facts.length - 1));
+      var x = left + ratio * (right - left);
+      var anchor = ratio < 0.2 ? 'start' : (ratio > 0.8 ? 'end' : 'middle');
+      var labelX = anchor === 'start' ? x - 10 : (anchor === 'end' ? x + 10 : x);
+      var up = index % 2 === 0;
+      svg.appendChild(node('line', { x1: x, y1: up ? 44 : 70, x2: x, y2: up ? 70 : 96, 'class': 'lt-marca' }));
+      svg.appendChild(node('circle', { cx: x, cy: 70, r: 9, 'class': 'lt-punto lt-punto-' + (index % 4) }));
+      svg.appendChild(node('text', { x: labelX, y: up ? 22 : 118, 'text-anchor': anchor, 'class': 'lt-fecha' }, fact.date));
+      var label = fact.fact.length > 44 ? fact.fact.slice(0, 43).replace(/\s+\S*$/, '') + '…' : fact.fact;
+      svg.appendChild(node('text', { x: labelX, y: up ? 38 : 134, 'text-anchor': anchor, 'class': 'lt-hecho' }, label));
+    });
+    return svg;
+  }
+
   function chronologyFigure(sources) {
     var figure = el('figure', 'cuadro');
     figure.id = 'pres-chronology';
@@ -2880,6 +2930,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     caption.appendChild(el('span', 'cuadro-label', 'Cuadro 1'));
     caption.appendChild(el('span', 'cuadro-title', state.exhibitTitle || 'Cronología de hechos'));
     figure.appendChild(caption);
+    figure.appendChild(timeline(chronologyFacts(sources)));
     var table = el('table', 'chronology');
     var head = table.createTHead().insertRow();
     ['Fecha', 'Hecho', 'Fuente'].forEach(function (title) {

@@ -298,6 +298,7 @@ const server = http.createServer((req, res) => {
   await cna.click('#pres-chrono-toggle');
   ok('caso: la cronología sale de los documentos, en orden de fecha', (await cna.$$eval('#pres-chronology tbody tr', r => r.map(x => x.cells[0].textContent + '|' + x.cells[1].textContent))).join(' / ') === '14 de septiembre de 2026|Aviso de inicio / 17 de noviembre de 2026|Requerimiento de información');
   await cna.click('#pres-chronology tbody tr:last-child button');
+  ok('cuadro: línea de tiempo con un punto por hecho, colocado según su fecha', await cna.evaluate(() => { const svg = document.querySelector('#pres-chronology svg.linea-tiempo'); const c = [...svg.querySelectorAll('circle')]; return c.length === 2 && Number(c[0].getAttribute('cx')) < Number(c[1].getAttribute('cx')) && svg.getAttribute('aria-label').includes('14 de septiembre de 2026, Aviso de inicio') && [...svg.querySelectorAll('.lt-fecha')].map(t => t.textContent).join('|') === '14 de septiembre de 2026|17 de noviembre de 2026'; }));
   ok('caso: la fila de la cronología lleva al documento', await cna.evaluate(() => document.activeElement.id === 'doc-requerimiento-de-inf-1'));
   ok('caso: la hoja contiene todo su contenido', await cna.evaluate(() => { const sheet = document.getElementById('pres-document').getBoundingClientRect(); const last = document.querySelector('#pres-document ol.notes').getBoundingClientRect(); return last.bottom <= sheet.bottom; }));
   await cna.screenshot({ path: path.join(OUT, 'web-caso.png') });
