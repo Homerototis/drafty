@@ -69,6 +69,7 @@ La referencia son los informes de las grandes consultoras, como los de McKinsey.
 - **Columna de lectura corta.** El texto corrido no pasa de unos 62 caracteres por línea, con interlineado amplio. Alineado a la izquierda, sin justificar.
 - **Glosas.** La fuente citada aparece al margen, junto al párrafo que la usa: número, título, página y un extracto breve. Si no hay ancho, baja debajo del párrafo.
 - **Cajas de texto.** Un párrafo del borrador que empieza con `> ` se maqueta como caja destacada. El borrador conserva el `> `.
+- **Algo de Markdown.** La versión web lee en el borrador un subconjunto: títulos con `#`, `##` o `###`, listas con `- ` o `1. `, `**negritas**` y `*cursivas*`. No lee tablas, enlaces ni imágenes. `DraftyCore` y la app todavía no lo interpretan.
 - **Cuadros.** La cronología va como cuadro, con etiqueta («Cuadro 1»), título y línea de fuente, y solo con filetes horizontales.
 - **Jerarquía sobria.** Rótulos pequeños en versalitas, un título grande, dos familias tipográficas como máximo y un solo color de acento.
 - **Entradas de párrafo.** «PRIMERO.», «SEGUNDO.» y similares se destacan como rótulo al inicio del párrafo.

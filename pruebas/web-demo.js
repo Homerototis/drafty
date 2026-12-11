@@ -166,6 +166,25 @@ const server = http.createServer((req, res) => {
   ok('caja: el párrafo con «> » se maqueta como caja', await page.evaluate(() => { const c = document.querySelectorAll('#pres-document .caja'); return c.length === 1 && c[0].textContent === 'Idea central del escrito.1'; }));
   ok('caja: el borrador conserva el «> »', (await draftValue()).includes('> Idea central'));
 
+  // 6b2. Subconjunto de Markdown
+  await page.$eval('#draft', e => { e.focus(); e.select(); });
+  await page.keyboard.type('## Antecedentes [[acuse-1]]');
+  await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
+  await page.keyboard.type('Texto con **negritas**, *cursivas* y 2 * 3 * 4 sin cerrar ** aquí.');
+  await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
+  await page.keyboard.type('- Primer punto [[oficio-1]]');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('- Segundo punto con **énfasis**');
+  await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
+  await page.keyboard.type('1. Uno');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('2. Dos <b>no es etiqueta</b>');
+  ok('markdown: título con #', await page.evaluate(() => { const h = document.querySelector('#pres-document .md-h2'); return !!h && h.textContent === 'Antecedentes1' && h.getAttribute('role') === 'heading'; }));
+  ok('markdown: negritas y cursivas', await page.evaluate(() => { const p = document.querySelector('#pres-document p.para'); return p.querySelector('strong').textContent === 'negritas' && p.querySelector('em').textContent === 'cursivas' && p.textContent === 'Texto con negritas, cursivas y 2 * 3 * 4 sin cerrar ** aquí.'; }), await page.$eval('#pres-document p.para', e => e.innerHTML));
+  ok('markdown: lista con viñetas y cita dentro', await page.evaluate(() => { const u = document.querySelector('#pres-document ul.md-list'); return !!u && u.children.length === 2 && u.children[0].textContent === 'Primer punto2' && u.children[1].querySelector('strong').textContent === 'énfasis' && u.closest('.row').querySelector('.row-glosas').textContent.includes('2. Oficio'); }));
+  ok('markdown: lista numerada, y el HTML se queda como texto', await page.evaluate(() => { const o = document.querySelector('#pres-document ol.md-list'); return !!o && o.children.length === 2 && o.children[1].textContent === 'Dos <b>no es etiqueta</b>' && o.querySelector('b') === null; }));
+  ok('markdown: el borrador conserva sus marcas', (await draftValue()).startsWith('## Antecedentes [[acuse-1]]') && (await draftValue()).includes('**negritas**'));
+
   // 6c. Fuentes por código: origen, enlace seguro y fecha de consulta
   await page.reload();
   ok('fuente: rechaza un enlace que no es http', await page.evaluate(() => { const id = window.drafty.addSource({ title: 'Prueba', excerpt: 'x', origin: 'web', url: 'javascript:alert(1)' }); const s = document.getElementById(id); return !!s && !s.querySelector('.source-meta a') && !s.hasAttribute('data-url'); }));
