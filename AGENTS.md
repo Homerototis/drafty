@@ -125,33 +125,33 @@ Forma exacta de lo que devuelve `getDraft()`, por si hace falta aislar la presen
 
 ## Ramas y entregas
 
-El commit base es el que lleva la etiqueta `base`. Las dos ramas de trabajo salen de ahí.
+El punto de partida es la punta de `main` en el remoto al minuto 0. Las dos ramas de trabajo salen de ahí. Entre el minuto 0 y la primera entrega, el integrador solo publica en `main` cambios de este documento, nunca de `index.html`.
 
 ### Arranque de cada agente
 
 ```bash
 git clone https://github.com/Homerototis/drafty.git
 cd drafty
-git rev-parse base
+git rev-parse origin/main
 ```
 
 Modelo A:
 
 ```bash
-git switch -c drafty/editor base
+git switch -c drafty/editor origin/main
 ```
 
 Modelo B:
 
 ```bash
-git switch -c drafty/presentacion base
+git switch -c drafty/presentacion origin/main
 ```
 
 Si los dos agentes corren en el mismo equipo, el integrador puede abrir dos copias de trabajo desde el directorio del repositorio en lugar de dos clones:
 
 ```bash
-git worktree add -b drafty/editor ../drafty-editor base
-git worktree add -b drafty/presentacion ../drafty-presentacion base
+git worktree add -b drafty/editor ../drafty-editor main
+git worktree add -b drafty/presentacion ../drafty-presentacion main
 ```
 
 ### Entrega
@@ -197,7 +197,7 @@ El minuto 0 es el momento en que Homero arranca las sesiones de los modelos A y 
 
 | Minutos | Modelo A | Modelo B | Integración |
 | --- | --- | --- | --- |
-| 0–20 | Revisa el texto y las tres fuentes del esqueleto y los ajusta. | Bosqueja la pantalla y la vista impresa. | Confirma que ambos parten de `base` y resuelve dudas del contrato. |
+| 0–20 | Revisa el texto y las tres fuentes del esqueleto y los ajusta. | Bosqueja la pantalla y la vista impresa. | Confirma que ambos parten del mismo commit de `main` y resuelve dudas del contrato. |
 | 20–75 | Implementa redactar, citar y volver al fragmento. | Construye la vista de demanda y las notas contra la interfaz del esqueleto. | Recibe ambos commits y comprueba la cita de ida y vuelta. |
 | 75–115 | Prueba el editor integrado y corrige fallos de cursor o enlaces. | Termina la cronología enlazada y la impresión a PDF. | Abre la primera versión completa y verifica el PDF. |
 | 115–145 | Revisa la trazabilidad entre la cronología y las fuentes. | Con un endpoint disponible al minuto 115, añade «Sugerir presentación». | Integra y verifica la aprobación de la propuesta. Guarda un commit estable al minuto 145. |
@@ -220,13 +220,13 @@ Si al minuto 115 no hay endpoint, queda un botón «Insertar cronología» con l
 ### Modelo A
 
 ```text
-Lee AGENTS.md y confirma el commit base con git rev-parse base. Trabaja en la rama drafty/editor. Implementa los bloques EDITOR de index.html según el contrato. Prueba la inserción en el cursor y que openSource abre el fragmento correcto. Entrega un commit con el resumen de cuatro datos y publica la rama. Si necesitas cambiar la interfaz, pasa la propuesta al integrador antes de aplicarla.
+Lee AGENTS.md y dime de qué commit partes con git rev-parse origin/main. Trabaja en la rama drafty/editor. Implementa los bloques EDITOR de index.html según el contrato. Prueba la inserción en el cursor y que openSource abre el fragmento correcto. Entrega un commit con el resumen de cuatro datos y publica la rama. Si necesitas cambiar la interfaz, pasa la propuesta al integrador antes de aplicarla.
 ```
 
 ### Modelo B
 
 ```text
-Lee AGENTS.md y confirma el commit base con git rev-parse base. Trabaja en la rama drafty/presentacion. Implementa los bloques PRESENTACION y ESTILOS de index.html según el contrato. Prueba contra la interfaz que ya trae el esqueleto y repite la prueba con la vista integrada cuando esté disponible. Prioriza la nota enlazada, la cronología y el PDF. Aplica el corte de IA del minuto 115. Entrega un commit con el resumen de cuatro datos y publica la rama.
+Lee AGENTS.md y dime de qué commit partes con git rev-parse origin/main. Trabaja en la rama drafty/presentacion. Implementa los bloques PRESENTACION y ESTILOS de index.html según el contrato. Prueba contra la interfaz que ya trae el esqueleto y repite la prueba con la vista integrada cuando esté disponible. Prioriza la nota enlazada, la cronología y el PDF. Aplica el corte de IA del minuto 115. Entrega un commit con el resumen de cuatro datos y publica la rama.
 ```
 
 ## Prueba final de la demo
@@ -240,8 +240,8 @@ Lee AGENTS.md y confirma el commit base con git rev-parse base. Trabaja en la ra
 
 | Punto | Estado |
 | --- | --- |
-| Commit base | Creado. Es el commit con la etiqueta `base`. |
-| Repositorio remoto | https://github.com/Homerototis/drafty |
+| Commit base | `f811c04` trae el esqueleto. Las ramas salen de la punta de `main` al minuto 0. |
+| Repositorio remoto | https://github.com/Homerototis/drafty, con `main` publicada. |
 | Minuto 0 | Pendiente. |
 | Contrato | Versión inicial de este documento. |
 | Editor | Versión mínima en el esqueleto. Pendiente de implementar. |
@@ -255,7 +255,7 @@ El integrador copia aquí cada entrega recibida.
 
 | Commit | Agente | Qué funciona | Cómo comprobarlo | Bloqueo o cambio de contrato |
 | --- | --- | --- | --- | --- |
-| `base` | Claude | Esqueleto con los cinco bloques, tres fuentes y versión mínima de `window.drafty`. | Abrir `index.html`, escribir en el borrador y ejecutar `drafty.getDraft()` y `drafty.openSource('acuse-1')` en la consola. | Ninguno. |
+| `f811c04` | Claude | Esqueleto con los cinco bloques, tres fuentes y versión mínima de `window.drafty`. | Abrir `index.html`, escribir en el borrador y ejecutar `drafty.getDraft()` y `drafty.openSource('acuse-1')` en la consola. | Ninguno. |
 
 ## Cambios de contrato
 
