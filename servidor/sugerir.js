@@ -437,6 +437,7 @@ async function dirigirMaquetacion(peticion) {
     '{"style": "<uno de los estilos>", "format": "<uno de los formatos>", "chronologyAfterParagraph": <índice de párrafo>, "pullQuote": {"paragraph": <índice>, "quote": "<frase copiada literalmente del párrafo>", "accent": "<de 2 a 4 palabras seguidas de esa frase>"}, "stats": [{"document": "<id del documento>", "figure": "<cifra o plazo copiado literalmente>", "context": "<frase del documento que contiene esa cifra, copiada literalmente>"}], "exhibitTitle": "<título de hasta 100 caracteres>"}',
     "Reglas:",
     "- 'quote' debe ser una frase que aparezca carácter por carácter en el párrafo indicado, de 40 a 220 caracteres, sin corchetes dobles. Elige la que mejor resuma la posición del escrito.",
+    "- No tomes 'quote' de un párrafo que empiece por '>', '!' o '#': esos ya van destacados.",
     "- 'accent' son de 2 a 4 palabras consecutivas tomadas de 'quote'.",
     "- 'stats' son hasta 3 cifras, plazos o fechas clave tomados de los documentos fuente. 'figure' tiene 24 caracteres como máximo y 'context' 160; los dos se copian carácter por carácter del documento, y 'figure' aparece dentro de 'context'. No calcules nada: solo cita. Si no hay documentos, devuelve una lista vacía.",
     "- 'exhibitTitle' es un título para el cuadro de cronología que enuncie lo que la cronología muestra. Es una propuesta: el abogado decidirá si la acepta. No afirmes hechos que no estén en el texto.",
