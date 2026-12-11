@@ -1733,6 +1733,17 @@
   .sheet .is-agent-stats button.cifra-fuente { margin-left: 0; }
   .style-casa .is-agent-stats button.cifra-fuente { margin-left: auto; }
 
+  /* Gráfica de barras del cuadro de cantidades. */
+  .sheet .grafica-barras { display: block; width: 100%; height: auto; margin: 6px 0 10px; overflow: visible; }
+  .sheet .gb-rotulo { fill: currentColor; font: 600 15px/1 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .sheet .gb-cantidad { fill: currentColor; font: 700 18px/1 Georgia, "Times New Roman", serif; }
+  .sheet .gb-barra { fill: #1b33b5; }
+  .sheet .gb-barra-1 { fill: #0a8fe0; }
+  .sheet .gb-barra-2 { fill: #0fd6c8; }
+  .sheet .gb-barra-3 { fill: #d957d6; }
+  .sheet .cuadro-diferencia { margin: 0 0 6px; font-weight: 700; }
+  .style-accesible .gb-rotulo, .style-accesible .gb-cantidad { font-family: Verdana, Arial, sans-serif; }
+
   /* Línea de tiempo del cuadro de cronología. */
   .sheet .linea-tiempo { display: block; width: 100%; height: auto; margin: 4px 0 12px; overflow: visible; }
   .sheet .lt-eje { stroke: currentColor; stroke-width: 2; }
@@ -1844,6 +1855,7 @@
   <label class="case-picker">Caso
     <select id="ed-case">
       <option value="cna">Respuesta a un requerimiento</option>
+      <option value="adeudo">Demanda de pago, con cantidades</option>
       <option value="ejemplo">Ejemplo: oficio y acuse</option>
     </select>
   </label>
@@ -2052,15 +2064,21 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
   var sourceList = document.getElementById('ed-sources');
   var casePicker = document.getElementById('ed-case');
 
-  // El caso se elige con ?caso=cna o ?caso=ejemplo. Por defecto, el del requerimiento.
-  var caseId = new URLSearchParams(location.search).get('caso') === 'ejemplo' ? 'ejemplo' : 'cna';
+  // El caso se elige con ?caso=cna, ?caso=adeudo o ?caso=ejemplo. Por defecto, el del requerimiento.
+  var ADEUDO_DRAFT = [
+    'PRIMERO. La demandada adeuda a mi representada $1,250,000.00 por las facturas vencidas del contrato de suministro.',
+    'SEGUNDO. La demandada sostendrá que mi representada le debe $310,000.00 por penalizaciones de entrega. Aun si esa cantidad fuera cierta, el saldo a favor de mi representada sería de $940,000.00.',
+    'TERCERO. Por lo anterior, se reclama el pago del saldo y de los intereses que se sigan generando.'
+  ].join('\n\n');
+  var requestedCase = new URLSearchParams(location.search).get('caso');
+  var caseId = requestedCase === 'ejemplo' || requestedCase === 'adeudo' ? requestedCase : 'cna';
   casePicker.value = caseId;
   casePicker.addEventListener('change', function () {
     location.search = '?caso=' + casePicker.value;
   });
-  if (caseId === 'cna') {
-    // Este caso empieza sin fuentes: se añaden en vivo desde sus tres orígenes.
-    draft.value = CNA_DRAFT;
+  if (caseId !== 'ejemplo') {
+    // Estos casos empiezan sin fuentes: se añaden en vivo desde sus tres orígenes.
+    draft.value = caseId === 'adeudo' ? ADEUDO_DRAFT : CNA_DRAFT;
     sourceList.textContent = '';
     var empty = document.createElement('p');
     empty.className = 'sources-empty';
@@ -2737,6 +2755,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
 
   var CASES = {
     ejemplo: { title: 'Escrito de demanda', sub: 'Caso ficticio para demostración', section: 'Hechos' },
+    adeudo: { title: 'Demanda de pago', sub: 'Caso ficticio para demostración. Las partes y las cantidades son inventadas.', section: 'Hechos' },
     cna: { title: 'Desahogo de requerimiento de información', sub: 'Caso de demostración. El club y el requerimiento son ficticios.', section: 'Respuesta' }
   };
   var currentCase = CASES[window.drafty.caseId] || CASES.ejemplo;
@@ -2754,7 +2773,8 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
   var pageRule = document.createElement('style');
   pageRule.id = 'pres-page-size';
   document.head.appendChild(pageRule);
-  var state = { style: initialStyle, chronologyAfter: null, proposal: null, title: currentCase.title, grid: false, custom: null, format: 'carta', pullQuote: null, exhibitTitle: '', agentStats: [] };
+  var state = { style: initialStyle, chronologyAfter: null, proposal: null, title: currentCase.title, grid: false, custom: null, format: 'carta', pullQuote: null, exhibitTitle: '', agentStats: [], chart: null };
+  var cuadroCount = 0;
 
   var doc = document.getElementById('pres-document');
   var styleSelect = document.getElementById('pres-style');
@@ -2941,7 +2961,8 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     var figure = el('figure', 'cuadro');
     figure.id = 'pres-chronology';
     var caption = el('figcaption');
-    caption.appendChild(el('span', 'cuadro-label', 'Cuadro 1'));
+    cuadroCount += 1;
+    caption.appendChild(el('span', 'cuadro-label', 'Cuadro ' + cuadroCount));
     caption.appendChild(el('span', 'cuadro-title', state.exhibitTitle || 'Cronología de hechos'));
     figure.appendChild(caption);
     figure.appendChild(timeline(chronologyFacts(sources)));
@@ -3093,6 +3114,80 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     return true;
   }
 
+  // Convierte una cantidad escrita («$1,250,000.00», «2.5 millones») en número.
+  function parseAmount(text) {
+    var match = /(\d{1,3}(?:[, ]\d{3})+|\d+)(?:\.(\d+))?/.exec(text || '');
+    if (!match) { return null; }
+    var value = parseFloat(match[1].replace(/[, ]/g, '') + (match[2] ? '.' + match[2] : ''));
+    if (/mill[oó]n/i.test(text)) { value *= 1000000; } else if (/\bmil\b/i.test(text)) { value *= 1000; }
+    return isFinite(value) && value > 0 ? value : null;
+  }
+
+  // Barras de la gráfica que propone el agente. Cada una apunta a una cantidad
+  // y a su rótulo dentro del borrador; aquí se leen y se comprueban.
+  function readChart(plan, paragraphs) {
+    if (!plan.chart || !Array.isArray(plan.chart.bars)) { return null; }
+    var bars = plan.chart.bars.map(function (bar) {
+      var text = bar && Number.isInteger(bar.paragraph) ? paragraphs[bar.paragraph] : undefined;
+      var ok = typeof text === 'string' &&
+        [bar.amountStart, bar.amountEnd, bar.labelStart, bar.labelEnd].every(Number.isInteger) &&
+        bar.amountStart >= 0 && bar.amountEnd <= text.length && bar.amountEnd > bar.amountStart && bar.amountEnd - bar.amountStart <= 40 &&
+        bar.labelStart >= 0 && bar.labelEnd <= text.length && bar.labelEnd > bar.labelStart && bar.labelEnd - bar.labelStart <= 70;
+      if (!ok) { return null; }
+      var amount = text.slice(bar.amountStart, bar.amountEnd);
+      var label = text.slice(bar.labelStart, bar.labelEnd);
+      var value = parseAmount(amount);
+      if (value === null || label.indexOf('[[') !== -1) { return null; }
+      return { paragraph: bar.paragraph, amountStart: bar.amountStart, amountEnd: bar.amountEnd, labelStart: bar.labelStart, labelEnd: bar.labelEnd, amount: amount, label: label, value: value };
+    }).filter(Boolean).slice(0, 4);
+    return bars.length >= 2 ? { bars: bars, after: Math.max.apply(null, bars.map(function (bar) { return bar.paragraph; })) } : null;
+  }
+
+  // Gráfica de barras en SVG. Las longitudes salen de las cantidades del
+  // borrador; si un párrafo cambia, la gráfica se retira.
+  function chartFigure(rawParagraphs) {
+    var chart = state.chart;
+    if (!chart) { return null; }
+    var intact = chart.bars.every(function (bar) {
+      var text = rawParagraphs[bar.paragraph] || '';
+      return text.slice(bar.amountStart, bar.amountEnd) === bar.amount && text.slice(bar.labelStart, bar.labelEnd) === bar.label;
+    });
+    if (!intact) { state.chart = null; return null; }
+    var NS = 'http://www.w3.org/2000/svg';
+    function node(name, attrs, text) {
+      var n = document.createElementNS(NS, name);
+      Object.keys(attrs).forEach(function (key) { n.setAttribute(key, attrs[key]); });
+      if (text !== undefined) { n.textContent = text; }
+      return n;
+    }
+    var figure = el('figure', 'cuadro');
+    figure.id = 'pres-chart';
+    var caption = el('figcaption');
+    cuadroCount += 1;
+    caption.appendChild(el('span', 'cuadro-label', 'Cuadro ' + cuadroCount));
+    caption.appendChild(el('span', 'cuadro-title', 'Comparación de cantidades'));
+    figure.appendChild(caption);
+    var max = Math.max.apply(null, chart.bars.map(function (bar) { return bar.value; }));
+    var rowHeight = 62;
+    var svg = node('svg', { viewBox: '0 0 800 ' + (chart.bars.length * rowHeight + 6), 'class': 'grafica-barras', role: 'img' });
+    svg.setAttribute('aria-label', 'Gráfica de barras: ' + chart.bars.map(function (bar) { return bar.label + ', ' + bar.amount; }).join('; '));
+    chart.bars.forEach(function (bar, index) {
+      var y = index * rowHeight;
+      var width = Math.max(4, bar.value / max * 560);
+      svg.appendChild(node('text', { x: 0, y: y + 16, 'class': 'gb-rotulo' }, bar.label));
+      svg.appendChild(node('rect', { x: 0, y: y + 24, width: width, height: 24, 'class': 'gb-barra gb-barra-' + (index % 4) }));
+      svg.appendChild(node('text', { x: width + 12, y: y + 42, 'class': 'gb-cantidad' }, bar.amount));
+    });
+    figure.appendChild(svg);
+    if (chart.bars.length === 2) {
+      var difference = Math.abs(chart.bars[0].value - chart.bars[1].value);
+      var formatted = difference.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      figure.appendChild(el('p', 'cuadro-diferencia', 'Diferencia entre ambas, calculada por Drafty: ' + (/\$/.test(chart.bars[0].amount) ? '$' : '') + formatted));
+    }
+    figure.appendChild(el('p', 'cuadro-source', 'Fuente: cantidades tal como aparecen en los párrafos ' + chart.bars.map(function (bar) { return bar.paragraph + 1; }).filter(function (n, i, all) { return all.indexOf(n) === i; }).join(' y ') + ' de este escrito.'));
+    return figure;
+  }
+
   // Cifras que el agente tomó de los documentos. Solo sobreviven las que
   // apuntan a un rango real: la cifra y su frase se leen del documento.
   function readStats(plan, documents) {
@@ -3210,6 +3305,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     }
 
     var rawParagraphs = splitParagraphs(draft.text);
+    cuadroCount = 0;
     var body = el('div', 'doc-body');
     doc.appendChild(body);
     var section = el('h4', '', currentCase.section);
@@ -3238,6 +3334,13 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
       if (index === 0) {
         var agentStats = agentStatsRow();
         if (agentStats) { body.appendChild(agentStats); }
+      }
+      if (state.chart && state.chart.after === index) {
+        var chart = chartFigure(rawParagraphs);
+        if (chart) {
+          body.appendChild(wideRow(chart));
+          addEntry(chart, 'Comparación de cantidades', 2);
+        }
       }
       if (showChronology && state.chronologyAfter === index) { placeChronology(); }
     });
@@ -3294,6 +3397,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
         extra.hidden = false;
         document.getElementById('pres-plan-quote').textContent = 'Formato ' + FORMATS[plan.format].label + '. ' +
           (plan.pullQuote ? 'Cita destacada, tomada del párrafo ' + (plan.pullQuote.paragraph + 1) + ': «' + state.proposal.quoteText + '»' : 'Sin cita destacada.') +
+          (state.proposal.chart ? ' Gráfica de barras con ' + state.proposal.chart.bars.map(function (bar) { return '«' + bar.amount + '» (' + bar.label + ')'; }).join(' frente a ') + '.' : '') +
           (state.proposal.stats.length ? ' Cifras tomadas de las fuentes: ' + state.proposal.stats.map(function (stat) { return '«' + stat.figure + '» (' + stat.title + ')'; }).join(', ') + '.' : '');
         var titleLabel = document.getElementById('pres-plan-title-label');
         titleLabel.hidden = !plan.exhibitTitle;
@@ -3366,6 +3470,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
           chronologyAfterParagraph: data.chronologyAfterParagraph,
           plan: data,
           stats: readStats(data, request.documents),
+          chart: readChart(data, request.paragraphs),
           quoteText: data.pullQuote ? request.paragraphs[data.pullQuote.paragraph].slice(data.pullQuote.start, data.pullQuote.end) : ''
         };
         document.getElementById('pres-plan-title-accept').checked = false;
@@ -3505,6 +3610,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
         accentStart: plan.pullQuote.accentStart, accentEnd: plan.pullQuote.accentEnd, text: state.proposal.quoteText
       } : null;
       state.agentStats = state.proposal.stats;
+      state.chart = state.proposal.chart;
       // El título es texto nuevo: solo entra si el usuario marcó la casilla.
       state.exhibitTitle = plan.exhibitTitle && document.getElementById('pres-plan-title-accept').checked ? plan.exhibitTitle : '';
     }

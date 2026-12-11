@@ -30,6 +30,12 @@ const server = http.createServer((req, res) => {
       return res.end(JSON.stringify({ summary: 'Resumen de prueba del agente.', date: '14 de septiembre de 2026' }));
     }
     lastRequest = JSON.parse(body);
+    if (mode === 'plan-barras') {
+      const p0 = lastRequest.paragraphs[0], p1 = lastRequest.paragraphs[1];
+      const bar = (paragraph, text, amount, label) => ({ paragraph, amountStart: text.indexOf(amount), amountEnd: text.indexOf(amount) + amount.length, labelStart: text.indexOf(label), labelEnd: text.indexOf(label) + label.length });
+      res.writeHead(200, { ...cors, 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ version: 1, style: 'casa', format: 'carta', chronologyAfterParagraph: 0, pullQuote: null, stats: [], chart: { type: 'bars', bars: [bar(0, p0, '$1,250,000.00', 'adeuda a mi representada'), bar(1, p1, '$310,000.00', 'mi representada le debe'), { paragraph: 1, amountStart: 0, amountEnd: 9, labelStart: 0, labelEnd: 5 }] }, exhibitTitle: '' }));
+    }
     if (mode === 'plan' || mode === 'plan-malo') {
       const text = lastRequest.paragraphs[0];
       const quote = mode === 'plan' ? 'Club Deportivo Ejemplo, A.C., equipo de la segunda división' : 'una frase que no está en el párrafo';
@@ -374,6 +380,28 @@ const server = http.createServer((req, res) => {
   await dir.waitForFunction(() => !document.getElementById('pres-suggest').disabled);
   ok('plan: un rango fuera del párrafo se rechaza entero', (await dir.$eval('#pres-status', e => e.textContent)).includes('respuesta no válida') && await dir.$eval('#pres-proposal', e => e.hidden));
   await dir.close();
+  mode = 'valid';
+
+  // 6g. Gráfica de barras propuesta por el director editorial
+  const bars = await browser.newPage({ viewport: { width: 1500, height: 1400 } });
+  bars.on('pageerror', e => errors.push(String(e)));
+  await bars.goto(BASE + '?caso=adeudo');
+  ok('barras: caso con cantidades', await bars.evaluate(() => window.drafty.caseId === 'adeudo' && document.getElementById('draft').value.includes('$1,250,000.00') && document.querySelector('#pres-document h3').textContent === 'Demanda de pago'));
+  const barsDraft = await bars.$eval('#draft', e => e.value);
+  mode = 'plan-barras';
+  await bars.click('#pres-suggest');
+  await bars.waitForSelector('#pres-proposal:not([hidden])');
+  ok('barras: la propuesta describe la gráfica con las cantidades del borrador', (await bars.$eval('#pres-plan-quote', e => e.textContent)).includes('Gráfica de barras con «$1,250,000.00» (adeuda a mi representada) frente a «$310,000.00» (mi representada le debe).') && await bars.evaluate(() => !document.getElementById('pres-chart')));
+  await bars.click('#pres-proposal-apply');
+  ok('barras: dos barras proporcionales a sus cantidades; la inválida se descarta', await bars.evaluate(() => { const r = [...document.querySelectorAll('#pres-chart rect')].map(x => Number(x.getAttribute('width'))); return r.length === 2 && Math.abs(r[1] / r[0] - 310000 / 1250000) < 0.001; }));
+  ok('barras: rótulos y cantidades literales, y la diferencia calculada por el código', await bars.evaluate(() => { const f = document.getElementById('pres-chart'); return [...f.querySelectorAll('.gb-rotulo')].map(t => t.textContent).join('|') === 'adeuda a mi representada|mi representada le debe' && [...f.querySelectorAll('.gb-cantidad')].map(t => t.textContent).join('|') === '$1,250,000.00|$310,000.00' && f.querySelector('.cuadro-diferencia').textContent === 'Diferencia entre ambas, calculada por Drafty: $940,000.00' && f.querySelector('.cuadro-label').textContent === 'Cuadro 1'; }));
+  ok('barras: va tras el último párrafo que cita y entra en el índice', await bars.evaluate(() => document.getElementById('pres-chart').closest('.row').previousElementSibling.textContent.startsWith('SEGUNDO.') && [...document.querySelectorAll('.doc-index-label')].some(x => x.textContent === 'Comparación de cantidades')));
+  ok('barras: el borrador no cambia', (await bars.$eval('#draft', e => e.value)) === barsDraft);
+  await (await bars.$('#pres-document')).screenshot({ path: path.join(OUT, 'web-barras.png') });
+  await bars.$eval('#draft', e => { const i = e.value.indexOf('$310,000.00'); e.focus(); e.setSelectionRange(i + 1, i + 2); });
+  await bars.keyboard.type('4');
+  ok('barras: si cambia una cantidad, la gráfica se retira', await bars.evaluate(() => !document.getElementById('pres-chart')));
+  await bars.close();
   mode = 'valid';
 
   // 7. Borrador vacío

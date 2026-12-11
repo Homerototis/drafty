@@ -364,12 +364,14 @@ Petición  → { paragraphs, styles, formats, documents }
 Respuesta → { version: 1, style, format, chronologyAfterParagraph,
               pullQuote: { paragraph, start, end, accentStart, accentEnd } | null,
               stats: [{ document, start, end, contextStart, contextEnd }],
+              chart: { type: "bars", bars: [{ paragraph, amountStart, amountEnd, labelStart, labelEnd }] } | null,
               exhibitTitle }
 ```
 
 - `paragraphs` son los párrafos del borrador, en orden. Los rangos de la respuesta se cuentan en unidades UTF-16 dentro del párrafo indicado.
 - El modelo no devuelve posiciones: devuelve la frase que elige, y el servidor la busca en el párrafo. Si no aparece carácter por carácter, o si contiene un token `[[id]]`, esa cita se descarta y el plan sigue sin ella. Lo que no es literal nunca llega a la página.
 - `documents` son los documentos fuente, con `id`, `title` y `text`. `stats` trae hasta tres cifras o plazos citados de ellos: el rango de la cifra y el de la frase que la contiene, dentro del texto del documento. Las que no aparecen tal cual se descartan. El agente no calcula plazos: solo cita.
+- `chart` es una gráfica de barras para comparar cantidades del borrador: lo reclamado frente a lo que alega la contraparte, por ejemplo. Cada barra apunta a la cantidad y a su rótulo, los dos literales y del mismo párrafo. Hacen falta al menos dos barras válidas. La página convierte la cantidad escrita en número, dibuja las barras en proporción y, si son dos, calcula la diferencia y la rotula como calculada por Drafty. El agente no calcula nada. Si una cantidad cambia en el borrador, la gráfica se retira.
 - Un estilo, un formato o un índice de párrafo fuera de lo permitido sí invalidan el plan entero, y el servidor responde 502.
 - `accentStart` y `accentEnd` marcan las palabras que llevan color de acento; van dentro de la cita o son nulos.
 - `exhibitTitle` es texto nuevo, de 110 caracteres como máximo. No se aplica solo: el usuario lo acepta marcando una casilla.
@@ -450,6 +452,7 @@ Hecho, con pruebas:
 - **Revisión y aplicación en la versión web:** el plan se muestra antes de aplicarse. Fija estilo, formato, posición de la cronología y cita destacada, que se dibuja con el texto del borrador y se retira sola si el párrafo cambia.
 - **Texto propuesto aparte:** el título del cuadro que propone el agente solo entra si el usuario marca su casilla.
 - **Cifras tomadas de las fuentes:** cada una se dibuja con su frase literal y un enlace a su documento.
+- **Gráfica de barras:** el agente la propone cuando el borrador compara cantidades. El caso «Demanda de pago» (`?caso=adeudo`) sirve para probarla.
 - **Formatos:** Carta, Oficio (216 × 340 mm) y Presentación 16:9, para la hoja y para el PDF.
 - **Cuadro con línea de tiempo en SVG**, índice automático, cifras destacadas y espacio para imágenes.
 
@@ -519,7 +522,7 @@ El revisor por visión, un segundo pase del modelo sobre las páginas ya dibujad
 | Plataforma | Dos versiones: app nativa para Mac en SwiftUI, que es la principal, y versión web en `index.html`. |
 | Núcleo `DraftyCore` | Hecho, con `LayoutPlan` v1 y su validador. 19 pruebas pasan con Swift 6.0 en Linux. |
 | App SwiftUI | El esqueleto compila y abre la ventana en la Mac de Homero. |
-| Versión web | Completa: documentos enteros que se procesan al subirlos y se citan desde un lector, algo de Markdown, cifras destacadas, espacio para imágenes, índice automático y ocho estilos (el de la casa, cinco de rejilla, uno de lectura accesible y uno definido por el usuario), con interfaz Carbon. Pasa `pruebas/web-demo.js` (136 comprobaciones). Incluye el director editorial, los tres formatos y la línea de tiempo. Falta probar el servidor con una credencial real. |
+| Versión web | Completa: documentos enteros que se procesan al subirlos y se citan desde un lector, algo de Markdown, cifras destacadas, espacio para imágenes, índice automático y ocho estilos (el de la casa, cinco de rejilla, uno de lectura accesible y uno definido por el usuario), con interfaz Carbon. Pasa `pruebas/web-demo.js` (143 comprobaciones). Incluye el director editorial, los tres formatos y la línea de tiempo. Falta probar el servidor con una credencial real. |
 | Repositorio remoto | https://github.com/Homerototis/drafty |
 | Minuto 0 | 11 de diciembre, 18:46 UTC. El minuto 115 cae a las 20:41 UTC y el 180 a las 21:46 UTC. |
 | Editor | Entregado por Codex e integrado en `main` (`84597a6`). Compila en macOS junto con la presentación, según el informe de Gemini. Falta el recorrido manual de citar con el cursor. |
@@ -543,7 +546,7 @@ El integrador copia aquí cada entrega recibida.
 | `fbfde4f` | Gemini | `servidor/sugerir.js`: `POST /sugerir` sobre la API de Anthropic, con validación, CORS y corte a los 9 segundos. | Definir la credencial, `node servidor/sugerir.js` y pulsar «Sugerir presentación». | Ninguno. Solo probado contra un servidor simulado y sin credencial. |
 | `993f590` | Codex | Diseño de la versión web: interfaz con los tokens de Carbon en tema claro y oscuro, cinco estilos de documento con su rejilla, hoja carta e impresión. | `node pruebas/web-demo.js` (98 comprobaciones), o abrir `index.html`, cambiar de estilo y marcar «Rejilla». | Ninguno. Solo cambió el bloque `ESTILOS`. |
 | `d9a9108` | Gemini | Ruta `POST /procesar` en `servidor/sugerir.js`: resumen y fecha del documento, con la misma credencial, modelo, corte y cabeceras que `/sugerir`. | Arrancar el servidor con la credencial y añadir un documento en la versión web: la tarjeta pasa a decir «Resumen del agente». | Ninguno. Probado de punta a punta con la página contra un modelo simulado; falta una credencial real. |
-| «Versión web: estilo de lectura accesible y menú Mi estilo» | Claude | Sexto estilo, de lectura accesible, y un menú para definir un estilo propio. | `node pruebas/web-demo.js` (136 comprobaciones). | Ninguno. |
+| «Versión web: estilo de lectura accesible y menú Mi estilo» | Claude | Sexto estilo, de lectura accesible, y un menú para definir un estilo propio. | `node pruebas/web-demo.js` (143 comprobaciones). | Ninguno. |
 
 ## Cambios de contrato
 

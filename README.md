@@ -46,10 +46,10 @@ También se puede abrir `Package.swift` con Xcode y ejecutar el esquema `Drafty`
   - Tres formatos de página: Carta, Oficio y Presentación 16:9.
   - Índice automático, cita destacada, cifras grandes, espacio para imágenes y un cuadro de cronología con línea de tiempo.
   - El borrador admite algo de Markdown.
-- **Inteligencia artificial:** un servidor local opcional conecta con un modelo. Lee cada documento y devuelve su resumen y su fecha. Como director editorial, propone un plan de maquetación que el usuario revisa antes de aplicar. Sin servidor, la página avisa y todo lo demás funciona.
+- **Inteligencia artificial:** un servidor local opcional conecta con un modelo. Lee cada documento y devuelve su resumen y su fecha. Como director editorial, propone un plan de maquetación que el usuario revisa antes de aplicar: estilo, formato, una cita destacada, cifras tomadas de las fuentes y, si el escrito compara cantidades, una gráfica de barras. Sin servidor, la página avisa y todo lo demás funciona.
 - **App para Mac:** editor con cita en el cursor, vista de demanda con cinco estilos, glosas, cronología y exportación a PDF. Compila y abre en macOS. Trabaja con las tres fuentes del caso de ejemplo y todavía no tiene las novedades de la versión web.
 
-Dos pruebas automáticas acompañan al código: las del núcleo (`swift test`, 19 pruebas) y la que recorre la versión web en un navegador sin ventana (136 comprobaciones). Esta última necesita Node y Playwright:
+Dos pruebas automáticas acompañan al código: las del núcleo (`swift test`, 19 pruebas) y la que recorre la versión web en un navegador sin ventana (143 comprobaciones). Esta última necesita Node y Playwright:
 
 ```bash
 node pruebas/web-demo.js
