@@ -1725,6 +1725,16 @@
     .style-casa .cuadro-label, .style-casa .imagen-marco { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   }
 
+  /* Formatos de página. Van después de los estilos para mandar sobre su medida. */
+  .sheet.format-carta { width: min(100%, 816px); min-height: 1056px; }
+  .sheet.format-oficio { width: min(100%, 816px); min-height: 1285px; }
+  .sheet.format-presentacion { width: min(100%, 1280px); min-height: 0; aspect-ratio: 16 / 9; }
+  @container (min-width: 900px) {
+    .sheet.format-presentacion .row { grid-template-columns: minmax(0, 62ch) minmax(200px, 1fr); }
+    .sheet.format-presentacion .row.is-wide, .sheet.format-presentacion .row.is-box { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media print { .sheet[class*="format-"] { width: auto; min-height: 0; aspect-ratio: auto; } }
+
   /* Cifras destacadas: el número grande con su explicación debajo. */
   .sheet .cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px 32px; max-width: 62ch; }
   .sheet .cifra { padding-top: 10px; border-top: 2px solid currentColor; }
@@ -1898,6 +1908,13 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
         <option value="rejilla2026">Rejilla 2026</option>
         <option value="accesible">Lectura accesible</option>
         <option value="personalizado">Mi estilo</option>
+      </select>
+    </label>
+    <label>Formato
+      <select id="pres-format">
+        <option value="carta">Carta</option>
+        <option value="oficio">Oficio</option>
+        <option value="presentacion">Presentación 16:9</option>
       </select>
     </label>
     <label><input type="checkbox" id="pres-grid"> Rejilla</label>
@@ -2685,7 +2702,16 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
   // El estilo de la casa es el predeterminado; ?estilo=… abre con otro.
   var requestedStyle = new URLSearchParams(location.search).get('estilo');
   var initialStyle = STYLES.some(function (style) { return style.id === requestedStyle; }) ? requestedStyle : 'casa';
-  var state = { style: initialStyle, chronologyAfter: null, proposal: null, title: currentCase.title, grid: false, custom: null };
+  // Tres formatos reales de página: la hoja en pantalla y el PDF usan la misma medida.
+  var FORMATS = {
+    carta: { label: 'Carta', page: '215.9mm 279.4mm', margin: '2.2cm 2cm' },
+    oficio: { label: 'Oficio', page: '216mm 340mm', margin: '2.2cm 2cm' },
+    presentacion: { label: 'Presentación 16:9', page: '338.67mm 190.5mm', margin: '1.4cm 1.6cm' }
+  };
+  var pageRule = document.createElement('style');
+  pageRule.id = 'pres-page-size';
+  document.head.appendChild(pageRule);
+  var state = { style: initialStyle, chronologyAfter: null, proposal: null, title: currentCase.title, grid: false, custom: null, format: 'carta' };
 
   var doc = document.getElementById('pres-document');
   var styleSelect = document.getElementById('pres-style');
@@ -2982,7 +3008,9 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
       state.chronologyAfter = count - 1;
     }
 
-    doc.className = 'sheet style-' + state.style + (state.grid ? ' show-grid' : '');
+    doc.className = 'sheet style-' + state.style + ' format-' + state.format + (state.grid ? ' show-grid' : '');
+    var format = FORMATS[state.format];
+    pageRule.textContent = '@page { size: ' + format.page + '; margin: ' + format.margin + '; } @page casa { size: ' + format.page + '; margin: ' + format.margin + '; }';
     applyCustom();
     doc.textContent = '';
     var cover = el('div', 'doc-cover');
@@ -3222,6 +3250,11 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
   });
   syncCustomControls();
 
+  document.getElementById('pres-format').addEventListener('change', function (event) {
+    state.format = Object.prototype.hasOwnProperty.call(FORMATS, event.target.value) ? event.target.value : 'carta';
+    setStatus('Formato: ' + FORMATS[state.format].label + '.');
+    render();
+  });
   document.getElementById('pres-grid').addEventListener('change', function (event) {
     state.grid = event.target.checked;
     render();

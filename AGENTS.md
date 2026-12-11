@@ -419,7 +419,7 @@ Se recorre en la app para Mac. La versión web pasa los pasos 1 a 4, con la impr
 
 ## Siguiente etapa: director editorial y motor de rejilla
 
-Esto no forma parte de la demo. Nadie lo implementa hasta que Homero abra la etapa. Queda anotado para que el diseño no se pierda.
+Homero quiere llevar a la demo lo que alcance de esta etapa. Hecho hasta ahora, en la versión web: el selector de formato (Carta, Oficio y Presentación 16:9), que fija la medida de la hoja en pantalla y la del PDF. El resto de esta sección sigue pendiente: `LayoutPlan`, validador, motor único y director editorial. Nadie toca `Sources/` ni `servidor/` por este motivo sin avisar al integrador.
 
 ### Meta
 

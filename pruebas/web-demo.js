@@ -320,6 +320,12 @@ const server = http.createServer((req, res) => {
   ok('casa: columna de texto estrecha y nada queda recortado', await casa.evaluate(() => { const sheet = document.getElementById('pres-document').getBoundingClientRect(); const p = document.querySelector('#pres-document p.para'); const last = document.querySelector('#pres-document .doc-footer').getBoundingClientRect(); return p.getBoundingClientRect().width <= 54 * 14 * 0.62 && last.bottom <= sheet.bottom + 1 && [...document.querySelectorAll('#pres-document .row')].every(r => r.getBoundingClientRect().right <= sheet.right + 1); }));
   ok('casa: espacio para imagen con su pie', await casa.evaluate(() => { const f = document.querySelector('#pres-document figure.imagen'); return !!f && f.querySelector('figcaption').textContent === 'Organigrama del club' && f.querySelector('.imagen-marco').getBoundingClientRect().height > 80; }));
   ok('casa: portada y pie con el título', await casa.evaluate(() => getComputedStyle(document.querySelector('.doc-cover')).display === 'block' && document.querySelector('.doc-footer').textContent === 'Drafty · Desahogo de requerimiento de información'));
+  ok('formato: carta por defecto', await casa.evaluate(() => { const d = document.getElementById('pres-document'); return d.classList.contains('format-carta') && d.getBoundingClientRect().width <= 816 && document.getElementById('pres-page-size').textContent.includes('215.9mm 279.4mm'); }));
+  await casa.selectOption('#pres-format', 'oficio');
+  ok('formato: oficio, misma anchura y más alto', await casa.evaluate(() => { const r = document.getElementById('pres-document').getBoundingClientRect(); return r.width <= 816 && r.height >= 1285 && document.getElementById('pres-page-size').textContent.includes('216mm 340mm'); }));
+  await casa.selectOption('#pres-format', 'presentacion');
+  ok('formato: presentación 16:9, apaisada', await casa.evaluate(() => { const d = document.getElementById('pres-document'); return d.classList.contains('format-presentacion') && document.getElementById('pres-page-size').textContent.includes('338.67mm 190.5mm') && getComputedStyle(d).aspectRatio.replace(/\s/g, '') === '16/9'; }));
+  await casa.selectOption('#pres-format', 'carta');
   await casa.selectOption('#pres-style', 'clasico');
   ok('casa: los demás estilos no muestran índice ni portada', await casa.evaluate(() => getComputedStyle(document.querySelector('.doc-index')).display === 'none' && getComputedStyle(document.querySelector('.doc-cover')).display === 'none'));
   await casa.selectOption('#pres-style', 'casa');
