@@ -19,12 +19,12 @@ Este archivo es la única fuente de verdad sobre el reparto, el contrato, el flu
 
 ## Situación actual
 
-Actualizado por el integrador en el minuto 90 (20:16 UTC). Si tu copia de este documento no trae esta sección, está atrasada: ejecuta `git fetch origin` y `git merge origin/main` antes de seguir.
+Actualizado por el integrador en el minuto 96 (20:22 UTC). Si tu copia de este documento no trae esta sección, está atrasada: ejecuta `git fetch origin` y `git merge origin/main` antes de seguir.
 
 - **Hecho:** el núcleo `DraftyCore` con sus pruebas, la versión web completa y el editor de Codex, ya integrado en `main`.
 - **Sin comprobar:** el editor se escribió en Linux y nadie lo ha compilado en una Mac. Quien ejecute `swift build` en macOS y vea un error en `Sources/Drafty/Editor/` se lo pasa al integrador tal cual, sin arreglarlo.
 - **Prioridad 1 · Antigravity (Modelo B):** la vista de demanda de la app, en `Sources/Drafty/Presentacion/`. Es lo único que falta para recorrer la demo en la Mac. Orden: notas enlazadas, lista de notas, cronología, estilos, PDF. `index.html` es la referencia de comportamiento.
-- **Prioridad 2 · Gemini (Modelo C):** el endpoint en `servidor/sugerir.js`. Si no está publicado a las 20:26 UTC e integrado a las 20:41 UTC, la demo va sin IA.
+- **Prioridad 2 · Gemini (Modelo C):** el endpoint en `servidor/sugerir.js`, con la API de Anthropic en llamada directa; los detalles están en «Servidor». MCP queda para después de la demo. Si no está publicado a las 20:45 UTC e integrado a las 20:55 UTC, la demo va sin IA.
 - **Codex (Modelo A):** no añade funciones. Queda atento a los errores de compilación o fallos del editor que le pase el integrador.
 - **Plazos:** versión estable a las 21:11 UTC y fin a las 21:46 UTC. Desde las 21:11 UTC solo entran correcciones.
 
@@ -300,13 +300,25 @@ Respuesta → { style, chronologyAfterParagraph }
 
 ### Servidor
 
-- Un solo archivo, `servidor/sugerir.js`, que arranca con `node servidor/sugerir.js`. Node 18 o superior, sin dependencias.
-- La clave se lee de una variable de entorno. El nombre de la variable y el proveedor quedan documentados en la cabecera del archivo. La clave nunca entra en la app ni en el repositorio.
-- Homero indica el proveedor y aporta la clave al arrancar la sesión del Modelo C.
+- Un solo archivo, `servidor/sugerir.js`, que arranca con `node servidor/sugerir.js`. Node 18 o superior, sin dependencias: usa el `fetch` nativo, sin SDK.
+- **Proveedor de hoy: la API de Anthropic, en llamada directa.** La decisión se tomó en el minuto 95; la conexión por MCP queda para después de la demo y está descrita más abajo.
+- La llamada al modelo vive en una sola función, separada del servidor HTTP, para poder cambiar de proveedor sin tocar el resto.
+- Petición a `POST https://api.anthropic.com/v1/messages` con las cabeceras `content-type: application/json` y `anthropic-version: 2026-10-21`, más la credencial: `x-api-key` si existe `ANTHROPIC_API_KEY`, o `Authorization: Bearer` si existe `ANTHROPIC_AUTH_TOKEN`.
+- Modelo en la variable `DRAFTY_MODEL`, con `claude-opus-5-5` por defecto. Se escribe tal cual, sin sufijo de fecha.
+- Cuerpo: `max_tokens` de 1024 y `output_config: { effort: "low" }`. En este modelo el razonamiento no se puede apagar y consume parte de `max_tokens`, así que 128 se queda corto. No se envían `thinking`, `budget_tokens`, `temperature` ni un `tool_choice` forzado: devuelven error 400.
+- El servidor lee el texto de la respuesta, lo interpreta como JSON y comprueba `style` y `chronologyAfterParagraph` contra la petición. Si `stop_reason` no es `end_turn`, si el JSON no se puede leer o si los valores no cumplen el contrato, responde 502.
+- El servidor corta su propia llamada a los 9 segundos y responde 504, para no pasar de los 10 que espera la app.
+- La clave nunca entra en la app, en `index.html` ni en el repositorio, ni se imprime en la consola.
+
+### MCP, después de la demo
+
+La idea de producto es que el usuario conecte su propio agente a Drafty por MCP, en lugar de que Drafty llame a un modelo con una clave. Drafty expondría un servidor MCP local con tres herramientas: leer el borrador, listar las fuentes y proponer una presentación. La propuesta llegaría a la misma pantalla de revisión que hoy, y el abogado la aplicaría o la descartaría igual. Así la app no guarda claves y cada usuario elige su modelo.
+
+No entra hoy porque invierte el sentido de la conexión (el modelo llama a la app, no al revés) y eso toca las dos versiones de la interfaz a menos de una hora del corte. El contrato de `POST /sugerir` no cambia: la validación y la pantalla de revisión que se construyen hoy son las que reutilizará la vía MCP.
 
 ### Corte
 
-El endpoint se publica en `drafty/apoyo` antes del minuto 100. Si al minuto 115 no está integrado y probado, la demo va sin IA. El botón «Insertar cronología», con los tres hechos precargados, se construye en cualquier caso, porque es también la salida cuando la llamada falla.
+El endpoint se publica en `drafty/apoyo` antes de las 20:45 UTC. Si a las 20:55 UTC no está integrado y probado contra la versión web, la demo va sin IA. La app para Mac solo lo conecta si la vista de demanda ya está terminada. El botón «Insertar cronología», con los tres hechos precargados, se construye en cualquier caso, porque es también la salida cuando la llamada falla.
 
 ## Encargos para pegar en cada sesión
 
@@ -325,7 +337,7 @@ Eres el Modelo B (Presentación) de Drafty. Lee AGENTS.md completo. Trabaja en l
 ### Modelo C
 
 ```text
-Lee AGENTS.md y dime de qué commit partes con git rev-parse origin/main. Trabaja en la rama drafty/apoyo y solo dentro de servidor/. Primero pregúntame el proveedor de IA y cómo recibirás la clave. Implementa servidor/sugerir.js según el contrato del endpoint, pruébalo con peticiones de ejemplo y publica la rama antes del minuto 100 con el resumen de cuatro datos. Cuando te avise de una entrega del editor o de la presentación, revísala como indica la sección «Revisión» y dame el informe. Cuando te avise de una integración en main, trae main, ejecuta swift build y swift run Drafty, y dime si compila y abre.
+Lee AGENTS.md y dime de qué commit partes con git rev-parse origin/main. Trabaja en la rama drafty/apoyo y solo dentro de servidor/. El proveedor es la API de Anthropic en llamada directa, como describe la sección «Servidor»; la clave la pongo yo en una variable de entorno y no debes pedírmela ni imprimirla. Implementa servidor/sugerir.js según el contrato del endpoint, pruébalo con peticiones de ejemplo y publica la rama antes de las 20:45 UTC con el resumen de cuatro datos. Cuando te avise de una entrega del editor o de la presentación, revísala como indica la sección «Revisión» y dame el informe. Cuando te avise de una integración en main, trae main, ejecuta swift build y swift run Drafty, y dime si compila y abre.
 ```
 
 ## Prueba final de la demo
@@ -350,7 +362,7 @@ Se recorre en la app para Mac. La versión web pasa los pasos 1 a 4, con la impr
 | Minuto 0 | 11 de diciembre, 18:46 UTC. El minuto 115 cae a las 20:41 UTC y el 180 a las 21:46 UTC. |
 | Editor | Entregado por Codex e integrado en `main` (`84597a6`). Revisado por lectura; nadie lo ha compilado todavía en una Mac. |
 | Presentación | Reasignada a Antigravity en el minuto 75, bajo supervisión del integrador. Muse no llegó a entregar. Pendiente de implementar. |
-| Endpoint de IA | Asignado al Modelo C. Proveedor y clave pendientes de Homero. |
+| Endpoint de IA | Asignado al Modelo C. Proveedor decidido: API de Anthropic en llamada directa. Sin publicar todavía. |
 | Memoria | Sin medir. Objetivo provisional: menos de 100 MB. |
 | Licencia | MIT. |
 | Demo integrada | Pendiente de implementar y ensayar. |
@@ -374,3 +386,4 @@ El integrador copia aquí cada entrega recibida.
 | «Base SwiftUI» | La versión principal pasa a ser un paquete de Swift para Mac. En ella, `window.drafty` se convierte en `DraftyStore`, el evento `drafty:draftchange` desaparece porque SwiftUI observa `store.text`, y el reparto va por carpetas en lugar de bloques. El token, los IDs de las fuentes y el contrato del endpoint no cambian. Se añade la meta de memoria. |
 | «Dos versiones» | Se conserva la versión web en `index.html`, a cargo del integrador. El endpoint vuelve a responder con cabeceras para el navegador. El Modelo C confirma en la Mac cada integración. |
 | «Reparto: Antigravity en presentación» | Antigravity sustituye a Muse como Modelo B desde el minuto 75. Trabaja en la Mac y compila la interfaz antes de entregar. El contrato no cambia. |
+| «Endpoint: API de Anthropic hoy, MCP después» | El servidor llama a la API de Anthropic sin SDK, con el modelo en `DRAFTY_MODEL`. El corte de IA pasa a las 20:55 UTC. La conexión por MCP queda descrita como siguiente paso. El contrato de `POST /sugerir` no cambia. |
