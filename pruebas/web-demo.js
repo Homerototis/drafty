@@ -409,6 +409,14 @@ const server = http.createServer((req, res) => {
   ok('barras: si el agente no la propone, Drafty la detecta en el borrador', (await bars.$eval('#pres-plan-quote', e => e.textContent)).includes('Gráfica de barras, detectada por Drafty en el borrador, con «$1,250,000.00» (adeuda a mi representada) frente a «$310,000.00» (mi representada le debe).'), await bars.$eval('#pres-plan-quote', e => e.textContent));
   await bars.click('#pres-proposal-apply');
   ok('barras: la diferencia calculada se coteja con el saldo del escrito', (await bars.$eval('#pres-chart .cuadro-diferencia', e => e.textContent)) === 'Diferencia entre ambas, calculada por Drafty: $940,000.00. Coincide con el saldo que afirma el párrafo 3.' && (await bars.$$('#pres-chart rect')).length === 2);
+  await bars.$eval('#draft', e => { e.focus(); e.select(); });
+  await bars.keyboard.type('Los honorarios pactados son de USD 3,000.00 mensuales. La demandada se obligó a pagar USD 3,000.00 cada mes.');
+  await bars.keyboard.press('Enter'); await bars.keyboard.press('Enter');
+  await bars.keyboard.type('Se reclama el pago de USD 12,000.00 más el impuesto, es decir, USD 13,920.00.');
+  await bars.click('#pres-suggest');
+  await bars.waitForSelector('#pres-proposal:not([hidden])');
+  await bars.click('#pres-proposal-apply');
+  ok('barras: detecta cantidades en dólares y no repite la misma cifra', (await bars.$$eval('#pres-chart .gb-cantidad', n => n.map(x => x.textContent))).join('|') === 'USD 3,000.00|USD 12,000.00|USD 13,920.00', await bars.$$eval('#pres-chart .gb-cantidad', n => n.map(x => x.textContent)));
   await bars.close();
   mode = 'valid';
 

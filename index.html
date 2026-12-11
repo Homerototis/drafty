@@ -3179,7 +3179,8 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     var bars = [];
     paragraphs.forEach(function (text, paragraph) {
       if (/^[!#]/.test(text)) { return; }
-      var pattern = /\$[ ]?\d{1,3}(?:,\d{3})*(?:\.\d+)?(?:[ ]mill(?:ones|ón))?/g;
+      // Pesos o dólares: «$1,250,000.00», «USD 3,000.00», «US$ 3,000.00», «MXN 500.00».
+      var pattern = /(?:US\$[ ]?|USD[ ]|MXN[ ]|\$[ ]?)\d{1,3}(?:,\d{3})*(?:\.\d+)?(?:[ ]mill(?:ones|ón))?/g;
       var match;
       while ((match = pattern.exec(text)) !== null) {
         var before = text.slice(0, match.index).replace(/\[\[[a-z0-9-]+\]\]/g, function (token) { return new Array(token.length + 1).join(' '); });
@@ -3191,6 +3192,14 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
         if (labelEnd - labelStart < 3) { continue; }
         bars.push({ paragraph: paragraph, amountStart: match.index, amountEnd: match.index + match[0].length, labelStart: labelStart, labelEnd: labelEnd });
       }
+    });
+    // Una misma cantidad repetida en el escrito se dibuja una sola vez.
+    var seen = {};
+    bars = bars.filter(function (bar) {
+      var value = parseAmount(paragraphs[bar.paragraph].slice(bar.amountStart, bar.amountEnd));
+      if (value === null || seen[value]) { return false; }
+      seen[value] = true;
+      return true;
     });
     var chart = readChart({ chart: { bars: bars } }, paragraphs);
     if (!chart) { return null; }
@@ -3242,7 +3251,8 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     if (chart.bars.length === 2) {
       var difference = Math.abs(chart.bars[0].value - chart.bars[1].value);
       var formatted = difference.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      var shown = (/\$/.test(chart.bars[0].amount) ? '$' : '') + formatted;
+      var currency = /^(USD|MXN)/.exec(chart.bars[0].amount);
+      var shown = (currency ? currency[1] + ' ' : (/\$/.test(chart.bars[0].amount) ? '$' : '')) + formatted;
       var balance = chart.balance && parseAmount(chart.balance.amount) !== null && Math.abs(parseAmount(chart.balance.amount) - difference) < 0.5 && (rawParagraphs[chart.balance.paragraph] || '').indexOf(chart.balance.amount) !== -1;
       figure.appendChild(el('p', 'cuadro-diferencia', 'Diferencia entre ambas, calculada por Drafty: ' + shown +
         (balance ? '. Coincide con el saldo que afirma el párrafo ' + (chart.balance.paragraph + 1) + '.' : '')));
