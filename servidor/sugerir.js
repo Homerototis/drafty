@@ -1,0 +1,341 @@
+#!/usr/bin/env node
+/**
+ * Drafty · servidor/sugerir.js
+ *
+ * Endpoint local de IA para «Sugerir presentación».
+ *
+ * Proveedor: API de Anthropic en llamada directa (POST /v1/messages), sin SDK ni dependencias.
+ * Requisitos: Node 18 o superior (usa http y fetch nativos).
+ *
+ * Variables de entorno:
+ *   - ANTHROPIC_API_KEY    Clave de API de Anthropic (se envía en la cabecera x-api-key).
+ *   - ANTHROPIC_AUTH_TOKEN Token alternativo si no se define ANTHROPIC_API_KEY
+ *                          (se envía en Authorization: Bearer <token>).
+ *   - DRAFTY_MODEL         Modelo a consultar (por defecto: claude-opus-5-5).
+ *   - PORT                 Puerto de escucha local (por defecto: 8787).
+ *
+ * Arranque:
+ *   node servidor/sugerir.js
+ *
+ * Contrato:
+ *   POST http://localhost:8787/sugerir
+ *   Petición  -> { text, sourceIds, styles, paragraphCount }
+ *   Respuesta -> { style, chronologyAfterParagraph }
+ */
+
+"use strict";
+
+const http = require("node:http");
+
+const PORT = Number(process.env.PORT || 8787);
+const DEFAULT_MODEL = "claude-opus-5-5";
+const ANTHROPIC_VERSION = "2026-10-21";
+const ANTHROPIC_MESSAGES_URL =
+  process.env.ANTHROPIC_MESSAGES_URL || "https://api.anthropic.com/v1/messages";
+const UPSTREAM_TIMEOUT_MS = 9000;
+const MAX_BODY_BYTES = 1024 * 1024; // 1 MB
+
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type",
+};
+
+class UpstreamError extends Error {
+  constructor(message, statusCode = 502) {
+    super(message);
+    this.name = "UpstreamError";
+    this.statusCode = statusCode;
+  }
+}
+
+/**
+ * Valida el cuerpo recibido en POST /sugerir.
+ * Devuelve null si es válido, o un mensaje de error si no cumple el contrato.
+ */
+function validarPeticion(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return "El cuerpo debe ser un objeto JSON.";
+  }
+  if (typeof body.text !== "string") {
+    return "El campo 'text' debe ser una cadena.";
+  }
+  if (!Array.isArray(body.sourceIds) || !body.sourceIds.every((id) => typeof id === "string")) {
+    return "El campo 'sourceIds' debe ser un arreglo de cadenas.";
+  }
+  if (
+    !Array.isArray(body.styles) ||
+    body.styles.length === 0 ||
+    !body.styles.every((s) => typeof s === "string" && s.length > 0)
+  ) {
+    return "El campo 'styles' debe ser un arreglo no vacío de cadenas.";
+  }
+  if (
+    typeof body.paragraphCount !== "number" ||
+    !Number.isInteger(body.paragraphCount) ||
+    body.paragraphCount < 1
+  ) {
+    return "El campo 'paragraphCount' debe ser un entero mayor o igual a 1.";
+  }
+  return null;
+}
+
+/**
+ * Valida la respuesta del modelo contra la petición original.
+ * Equivale a SuggestionResponse.isValid(for:) en DraftyCore.
+ */
+function esRespuestaValida(respuesta, peticion) {
+  if (!respuesta || typeof respuesta !== "object" || Array.isArray(respuesta)) {
+    return false;
+  }
+  const { style, chronologyAfterParagraph } = respuesta;
+  if (typeof style !== "string" || !peticion.styles.includes(style)) {
+    return false;
+  }
+  if (
+    typeof chronologyAfterParagraph !== "number" ||
+    !Number.isInteger(chronologyAfterParagraph) ||
+    chronologyAfterParagraph < 0 ||
+    chronologyAfterParagraph >= peticion.paragraphCount
+  ) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Interpreta el texto devuelto por el modelo como JSON.
+ * Acepta JSON puro o envuelto en un bloque de código Markdown simple.
+ */
+function parsearJsonModelo(texto) {
+  const limpio = texto.trim();
+  try {
+    return JSON.parse(limpio);
+  } catch {
+    const match = limpio.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+    if (!match) {
+      return null;
+    }
+    try {
+      return JSON.parse(match[1].trim());
+    } catch {
+      return null;
+    }
+  }
+}
+
+/**
+ * Construye las cabeceras de autenticación para Anthropic sin exponer credenciales.
+ */
+function obtenerCabeceraCredencial() {
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (apiKey && apiKey.trim().length > 0) {
+    return { "x-api-key": apiKey.trim() };
+  }
+  const authToken = process.env.ANTHROPIC_AUTH_TOKEN;
+  if (authToken && authToken.trim().length > 0) {
+    return { Authorization: `Bearer ${authToken.trim()}` };
+  }
+  return null;
+}
+
+/**
+ * Llamada aislada al proveedor de IA (Anthropic Messages API).
+ * Separada del servidor HTTP para facilitar el cambio de proveedor en el futuro.
+ */
+async function sugerirPresentacion(peticion) {
+  const authHeader = obtenerCabeceraCredencial();
+  if (!authHeader) {
+    throw new UpstreamError(
+      "Falta credencial: define ANTHROPIC_API_KEY o ANTHROPIC_AUTH_TOKEN.",
+      502
+    );
+  }
+
+  const model = (process.env.DRAFTY_MODEL || DEFAULT_MODEL).trim();
+  const maxParagraphIndex = peticion.paragraphCount - 1;
+
+  const systemPrompt = [
+    "Eres un asistente de maquetación jurídica para Drafty.",
+    "Debes elegir un estilo de presentación de la lista disponible y el índice del párrafo tras el cual conviene insertar la cronología de hechos.",
+    "Responde únicamente con un objeto JSON válido, sin explicaciones ni texto adicional, con exactamente estas dos claves:",
+    '{"style": "<uno de los estilos permitidos>", "chronologyAfterParagraph": <entero entre 0 y paragraphCount - 1>}',
+  ].join("\n");
+
+  const userPrompt = [
+    `Estilos disponibles: ${JSON.stringify(peticion.styles)}`,
+    `IDs de fuentes citables: ${JSON.stringify(peticion.sourceIds)}`,
+    `Número de párrafos (indexados de 0 a ${maxParagraphIndex}): ${peticion.paragraphCount}`,
+    "",
+    "Texto del borrador:",
+    peticion.text,
+  ].join("\n");
+
+  const payload = {
+    model,
+    max_tokens: 1024,
+    output_config: { effort: "low" },
+    system: systemPrompt,
+    messages: [{ role: "user", content: userPrompt }],
+  };
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+
+  let response;
+  try {
+    response = await fetch(ANTHROPIC_MESSAGES_URL, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "anthropic-version": ANTHROPIC_VERSION,
+        ...authHeader,
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (err && err.name === "AbortError") {
+      throw new UpstreamError("Tiempo de espera agotado al consultar el modelo.", 504);
+    }
+    throw new UpstreamError("No se pudo conectar con la API de Anthropic.", 502);
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (!response.ok) {
+    throw new UpstreamError(`La API de Anthropic respondió con estado ${response.status}.`, 502);
+  }
+
+  let data;
+  try {
+    data = await response.json();
+  } catch {
+    throw new UpstreamError("Respuesta no JSON de la API de Anthropic.", 502);
+  }
+
+  if (data.stop_reason !== "end_turn") {
+    throw new UpstreamError(`stop_reason inesperado: ${String(data.stop_reason)}.`, 502);
+  }
+
+  const texto = Array.isArray(data.content)
+    ? data.content
+        .filter((bloque) => bloque && bloque.type === "text" && typeof bloque.text === "string")
+        .map((bloque) => bloque.text)
+        .join("\n")
+    : "";
+
+  if (!texto.trim()) {
+    throw new UpstreamError("El modelo no devolvió contenido de texto.", 502);
+  }
+
+  const sugerencia = parsearJsonModelo(texto);
+  if (!esRespuestaValida(sugerencia, peticion)) {
+    throw new UpstreamError("La salida del modelo no cumple el contrato de sugerencia.", 502);
+  }
+
+  return {
+    style: sugerencia.style,
+    chronologyAfterParagraph: sugerencia.chronologyAfterParagraph,
+  };
+}
+
+function enviarJson(res, statusCode, body) {
+  const payload = JSON.stringify(body);
+  res.writeHead(statusCode, {
+    ...CORS_HEADERS,
+    "Content-Type": "application/json; charset=utf-8",
+    "Content-Length": Buffer.byteLength(payload),
+  });
+  res.end(payload);
+}
+
+function leerCuerpoJson(req) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let total = 0;
+
+    req.on("data", (chunk) => {
+      total += chunk.length;
+      if (total > MAX_BODY_BYTES) {
+        reject(new UpstreamError("La petición excede el tamaño máximo permitido.", 413));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+
+    req.on("end", () => {
+      const raw = Buffer.concat(chunks).toString("utf8");
+      try {
+        resolve(JSON.parse(raw));
+      } catch {
+        reject(new UpstreamError("JSON inválido en el cuerpo de la petición.", 400));
+      }
+    });
+
+    req.on("error", () => {
+      reject(new UpstreamError("Error al leer el cuerpo de la petición.", 400));
+    });
+  });
+}
+
+function crearServidor() {
+  return http.createServer(async (req, res) => {
+    const url = new URL(req.url || "/", `http://${req.headers.host || "localhost"}`);
+
+    if (req.method === "OPTIONS") {
+      res.writeHead(204, CORS_HEADERS);
+      res.end();
+      return;
+    }
+
+    if (url.pathname !== "/sugerir") {
+      enviarJson(res, 404, { error: "Ruta no encontrada." });
+      return;
+    }
+
+    if (req.method !== "POST") {
+      enviarJson(res, 405, { error: "Método no permitido. Usa POST." });
+      return;
+    }
+
+    let body;
+    try {
+      body = await leerCuerpoJson(req);
+    } catch (err) {
+      enviarJson(res, err.statusCode || 400, { error: err.message });
+      return;
+    }
+
+    const errorValidacion = validarPeticion(body);
+    if (errorValidacion) {
+      enviarJson(res, 400, { error: errorValidacion });
+      return;
+    }
+
+    try {
+      const sugerencia = await sugerirPresentacion(body);
+      enviarJson(res, 200, sugerencia);
+    } catch (err) {
+      const status = err instanceof UpstreamError ? err.statusCode : 502;
+      enviarJson(res, status, { error: err.message || "Error al generar la sugerencia." });
+    }
+  });
+}
+
+if (require.main === module) {
+  const server = crearServidor();
+  server.listen(PORT, () => {
+    const model = (process.env.DRAFTY_MODEL || DEFAULT_MODEL).trim();
+    console.log(`Drafty sugerir escuchando en http://localhost:${PORT}/sugerir (modelo: ${model})`);
+  });
+}
+
+module.exports = {
+  crearServidor,
+  sugerirPresentacion,
+  validarPeticion,
+  esRespuestaValida,
+  parsearJsonModelo,
+};
