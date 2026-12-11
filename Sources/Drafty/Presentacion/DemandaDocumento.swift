@@ -2,314 +2,678 @@ import DraftyCore
 import Foundation
 import SwiftUI
 
-/// Alineación del cuerpo. Por defecto a la izquierda; el justificado
-/// completo es la única alternativa, para no abrir decisiones sueltas.
-enum AlineacionTexto: String, CaseIterable, Identifiable {
-    case izquierda
-    case justificado
+/// Unidad atómica de composición para paginar sin cortar párrafos ni cuadros.
+enum BloqueEditorial: Identifiable {
+    case portadaCasa(seccionesIndice: [String])
+    case encabezadoGeneral
+    case rotuloSeccion(String)
+    case cifrasFuentes([CifraResuelta])
+    case graficaBarras(numeroCuadro: Int, barras: [BarraCantidadResuelta])
+    case parrafo(indice: Int, segmentos: [Segment], crudo: String)
+    case citaDestacada(indice: Int, prefijo: String, acento: String?, sufijo: String)
+    case cronologia
+    case notas([Note])
 
-    var id: String { rawValue }
-
-    var etiqueta: String {
+    var id: String {
         switch self {
-        case .izquierda: return "Izquierda"
-        case .justificado: return "Justificado"
+        case .portadaCasa: return "portada-casa"
+        case .encabezadoGeneral: return "encabezado-general"
+        case .rotuloSeccion(let s): return "seccion-\(s)"
+        case .cifrasFuentes: return "cifras-fuentes"
+        case .graficaBarras(let n, _): return "grafica-barras-\(n)"
+        case .parrafo(let i, _, _): return "parrafo-\(i)"
+        case .citaDestacada(let i, _, _, _): return "cita-\(i)"
+        case .cronologia: return "cronologia"
+        case .notas: return "notas"
         }
     }
 }
 
-/// Los cinco estilos de la demanda. Cada uno es un sistema de rejilla
-/// (raster): una unidad base y decisiones cerradas de tipografía, espaciado,
-/// márgenes y color que salen de esa unidad. El usuario elige el sistema,
-/// no cada decisión.
-///
-/// Los nombres viajan en la petición al endpoint de IA, así que cambiarlos
-/// es un cambio de contrato que registra el integrador en AGENTS.md.
-enum EstiloDemanda: String, CaseIterable, Identifiable {
-    case editorial
-    case maximalista
-    case clasico
-    case arial
-    case rejilla2026
+/// Página compuesta por el paginador determinista.
+struct PaginaEditorial: Identifiable {
+    let numero: Int
+    let bloquesIzquierda: [BloqueEditorial]
+    /// En formato `presentacion` (16:9), permite situar cuadros, citas de impacto
+    /// o cifras en la mitad derecha de la lámina al estilo de consultoría.
+    let bloquesDerecha: [BloqueEditorial]
+    let esPortadaApaisada: Bool
 
-    var id: String { rawValue }
+    var id: Int { numero }
+}
 
-    var etiqueta: String {
-        switch self {
-        case .editorial: return "Editorial"
-        case .maximalista: return "Maximalista"
-        case .clasico: return "Clásico"
-        case .arial: return "Arial"
-        case .rejilla2026: return "Rejilla 2026"
+/// Compone la lista de páginas de la demanda según el formato (Carta, Oficio o 16:9).
+enum PaginadorEditorial {
+    static let tituloDocumento = "Escrito de demanda"
+    static let subtituloDocumento = "Caso ficticio para demostración"
+
+    static func paginar(
+        rendered: RenderedDraft,
+        parrafosCrudos: [String],
+        estilo: EstiloDemanda,
+        formato: FormatoPagina,
+        cronologiaDespuesDeParrafo: Int?,
+        citaActiva: CitaDestacadaActiva?,
+        cifras: [CifraResuelta],
+        graficaActiva: GraficaBarrasActiva? = nil
+    ) -> [PaginaEditorial] {
+        let barrasResueltas = graficaActiva?.resolver(en: parrafosCrudos)
+        let seccionesIndice = construirIndice(
+            parrafosCrudos: parrafosCrudos,
+            incluyeCronologia: cronologiaDespuesDeParrafo != nil,
+            incluyeNotas: !rendered.notes.isEmpty
+        )
+
+        var secuencia: [BloqueEditorial] = []
+        if estilo.muestraPortadaEIndice {
+            secuencia.append(.portadaCasa(seccionesIndice: seccionesIndice))
+        } else {
+            secuencia.append(.encabezadoGeneral)
+        }
+
+        if !cifras.isEmpty {
+            secuencia.append(.cifrasFuentes(cifras))
+        }
+
+        secuencia.append(.rotuloSeccion("Hechos"))
+
+        if rendered.paragraphs.isEmpty {
+            secuencia.append(.parrafo(indice: 0, segmentos: [.text("El borrador está vacío.")], crudo: ""))
+        } else {
+            var cronologiaColocada = false
+            for (indice, segmentos) in rendered.paragraphs.enumerated() {
+                let crudo = indice < parrafosCrudos.count ? parrafosCrudos[indice] : ""
+                secuencia.append(.parrafo(indice: indice, segmentos: segmentos, crudo: crudo))
+
+                if let citaActiva,
+                   citaActiva.pullQuote.paragraph == indice,
+                   let resuelta = citaActiva.resolver(en: parrafosCrudos) {
+                    secuencia.append(
+                        .citaDestacada(
+                            indice: indice,
+                            prefijo: resuelta.prefijo,
+                            acento: resuelta.acento,
+                            sufijo: resuelta.sufijo
+                        )
+                    )
+                }
+
+                if cronologiaDespuesDeParrafo == indice {
+                    secuencia.append(.cronologia)
+                    cronologiaColocada = true
+                }
+            }
+            if cronologiaDespuesDeParrafo != nil, !cronologiaColocada {
+                secuencia.append(.cronologia)
+            }
+        }
+
+        if let barrasResueltas {
+            let numero = cronologiaDespuesDeParrafo != nil ? 2 : 1
+            secuencia.append(.graficaBarras(numeroCuadro: numero, barras: barrasResueltas))
+        }
+
+        if !rendered.notes.isEmpty {
+            secuencia.append(.notas(rendered.notes))
+        }
+
+        if formato.esApaisado {
+            return paginarPresentacion16x9(secuencia: secuencia, estilo: estilo)
+        } else {
+            return paginarVertical(secuencia: secuencia, estilo: estilo, formato: formato)
         }
     }
 
-    // MARK: Rejilla
+    private static func construirIndice(
+        parrafosCrudos: [String],
+        incluyeCronologia: Bool,
+        incluyeNotas: Bool
+    ) -> [String] {
+        var entradas: [String] = ["1. Hechos"]
+        for crudo in parrafosCrudos {
+            let limpio = crudo.trimmingCharacters(in: .whitespacesAndNewlines)
+            if limpio.hasPrefix("#") {
+                let titulo = limpio.drop(while: { $0 == "#" || $0 == " " })
+                if !titulo.isEmpty {
+                    entradas.append("• \(titulo)")
+                }
+            }
+        }
+        if incluyeCronologia {
+            entradas.append("2. Cuadro 1 · Cronología")
+        }
+        if incluyeNotas {
+            entradas.append("\(incluyeCronologia ? "3" : "2"). Fuentes y notas")
+        }
+        return entradas
+    }
 
-    /// Unidad base del raster, en puntos. Todo espaciado es múltiplo suyo.
-    var unidad: CGFloat {
-        switch self {
-        case .editorial, .rejilla2026: return 8
-        case .maximalista: return 6
-        case .clasico, .arial: return 4
+    private static func paginarVertical(
+        secuencia: [BloqueEditorial],
+        estilo: EstiloDemanda,
+        formato: FormatoPagina
+    ) -> [PaginaEditorial] {
+        let altoDisponible = formato.tamanoPuntos.height - (estilo.margenHoja * 2) - 34
+        var paginas: [PaginaEditorial] = []
+        var actual: [BloqueEditorial] = []
+        var acumulado: CGFloat = 0
+
+        for bloque in secuencia {
+            let alto = estimarAltoVertical(bloque, estilo: estilo)
+            if !actual.isEmpty && (acumulado + alto > altoDisponible) {
+                paginas.append(
+                    PaginaEditorial(
+                        numero: paginas.count + 1,
+                        bloquesIzquierda: actual,
+                        bloquesDerecha: [],
+                        esPortadaApaisada: false
+                    )
+                )
+                actual = [bloque]
+                acumulado = alto
+            } else {
+                actual.append(bloque)
+                acumulado += alto + estilo.espacioParrafo
+            }
+        }
+
+        if !actual.isEmpty {
+            paginas.append(
+                PaginaEditorial(
+                    numero: paginas.count + 1,
+                    bloquesIzquierda: actual,
+                    bloquesDerecha: [],
+                    esPortadaApaisada: false
+                )
+            )
+        }
+
+        return paginas
+    }
+
+    /// En Presentación 16:9 refluye los bloques en láminas apaisadas:
+    /// portada 50/50 dedicada en estilo `casa`, y pliegos de dos mitades cuando
+    /// hay cuadros, citas destacadas o cifras verificadas.
+    private static func paginarPresentacion16x9(
+        secuencia: [BloqueEditorial],
+        estilo: EstiloDemanda
+    ) -> [PaginaEditorial] {
+        let altoDisponible: CGFloat = 540 - (estilo.margenHoja * 2) - 32
+        var paginas: [PaginaEditorial] = []
+        var izq: [BloqueEditorial] = []
+        var der: [BloqueEditorial] = []
+        var altoIzq: CGFloat = 0
+        var altoDer: CGFloat = 0
+
+        func cerrarLamina() {
+            guard !izq.isEmpty || !der.isEmpty else { return }
+            paginas.append(
+                PaginaEditorial(
+                    numero: paginas.count + 1,
+                    bloquesIzquierda: izq,
+                    bloquesDerecha: der,
+                    esPortadaApaisada: false
+                )
+            )
+            izq = []
+            der = []
+            altoIzq = 0
+            altoDer = 0
+        }
+
+        for bloque in secuencia {
+            switch bloque {
+            case .portadaCasa:
+                cerrarLamina()
+                paginas.append(
+                    PaginaEditorial(
+                        numero: paginas.count + 1,
+                        bloquesIzquierda: [bloque],
+                        bloquesDerecha: [],
+                        esPortadaApaisada: true
+                    )
+                )
+            case .cronologia, .citaDestacada, .cifrasFuentes, .graficaBarras:
+                let h = estimarAltoApaisado(bloque, estilo: estilo)
+                if altoDer + h <= altoDisponible {
+                    der.append(bloque)
+                    altoDer += h + estilo.espacioParrafo
+                } else {
+                    cerrarLamina()
+                    der.append(bloque)
+                    altoDer = h
+                }
+            default:
+                let h = estimarAltoApaisado(bloque, estilo: estilo)
+                if !izq.isEmpty && (altoIzq + h > altoDisponible) {
+                    cerrarLamina()
+                }
+                izq.append(bloque)
+                altoIzq += h + estilo.espacioParrafo
+            }
+        }
+        cerrarLamina()
+        return paginas
+    }
+
+    private static func estimarAltoVertical(_ bloque: BloqueEditorial, estilo: EstiloDemanda) -> CGFloat {
+        switch bloque {
+        case .portadaCasa(let secciones):
+            return 215 + CGFloat(secciones.count * 18)
+        case .encabezadoGeneral:
+            return 88
+        case .rotuloSeccion:
+            return 28
+        case .cifrasFuentes:
+            return 104
+        case .graficaBarras(_, let barras):
+            return 84 + CGFloat(barras.count) * 34
+        case .citaDestacada(_, let pre, let acc, let suf):
+            let total = pre.count + (acc?.count ?? 0) + suf.count
+            let lineas = max(CGFloat(total) / 38.0, 2)
+            return lineas * 28 + 36
+        case .parrafo(_, _, let crudo):
+            let chars = max(crudo.count, 60)
+            let factor = estilo == .accesible ? 42.0 : 54.0
+            let lineas = ceil(CGFloat(chars) / factor)
+            let altoLinea: CGFloat = estilo == .accesible ? 29 : 21
+            return max(lineas * altoLinea + 18, 58)
+        case .cronologia:
+            return 230
+        case .notas(let notas):
+            return 44 + CGFloat(notas.count) * 48
         }
     }
 
-    var margenHoja: CGFloat { unidad * 5 }
-    var espacioParrafo: CGFloat { unidad * 2 }
-    var espacioSeccion: CGFloat { unidad * 3 }
-    var anchoGlosa: CGFloat { unidad * 20 }
-    var radioGlosa: CGFloat {
-        switch self {
-        case .rejilla2026: return 12
-        case .maximalista: return 0
-        default: return 4
-        }
-    }
-
-    var grosorRegla: CGFloat {
-        switch self {
-        case .maximalista: return 6
-        case .editorial: return 2
-        default: return 1
-        }
-    }
-
-    /// Las glosas laterales vienen encendidas donde el estilo las prevé
-    /// como parte del documento; el usuario puede apagarlas.
-    var glosasPorDefecto: Bool {
-        switch self {
-        case .editorial, .maximalista, .rejilla2026: return true
-        case .clasico, .arial: return false
-        }
-    }
-
-    // MARK: Tipografía
-
-    var fuenteCuerpo: Font {
-        switch self {
-        case .editorial: return .system(size: 15, design: .serif)
-        case .maximalista: return .system(size: 14, weight: .medium)
-        case .clasico: return .system(size: 14, design: .serif)
-        case .arial: return .custom("Arial", size: 13)
-        case .rejilla2026: return .system(size: 14)
-        }
-    }
-
-    var fuenteTitulo: Font {
-        switch self {
-        case .editorial: return .system(size: 27, weight: .semibold, design: .serif)
-        case .maximalista: return .system(size: 30, weight: .black)
-        case .clasico: return .system(size: 17, weight: .semibold, design: .serif)
-        case .arial: return .custom("Arial-BoldMT", size: 16)
-        case .rejilla2026: return .system(size: 24, weight: .semibold)
-        }
-    }
-
-    var fuenteEncabezado: Font {
-        switch self {
-        case .editorial: return .system(size: 12, weight: .semibold, design: .serif)
-        case .maximalista: return .system(size: 15, weight: .black)
-        case .clasico: return .system(size: 13, weight: .semibold, design: .serif)
-        case .arial: return .custom("Arial-BoldMT", size: 13)
-        case .rejilla2026: return .system(size: 11, weight: .semibold, design: .monospaced)
-        }
-    }
-
-    var fuenteNota: Font {
-        switch self {
-        case .arial: return .custom("Arial", size: 11)
-        case .editorial, .clasico: return .system(size: 12, design: .serif)
-        default: return .system(size: 12)
-        }
-    }
-
-    var fuenteGlosa: Font {
-        switch self {
-        case .arial: return .custom("Arial", size: 10)
-        case .editorial, .clasico: return .system(size: 11, design: .serif)
-        default: return .system(size: 11)
-        }
-    }
-
-    var interlineado: CGFloat {
-        switch self {
-        case .editorial: return 6
-        case .maximalista: return 3
-        case .clasico: return 5
-        case .arial: return 4
-        case .rejilla2026: return 5
-        }
-    }
-
-    var trackingTitulo: CGFloat {
-        switch self {
-        case .maximalista: return -0.5
-        case .rejilla2026: return -0.5
-        case .editorial: return 0.5
-        default: return 0
-        }
-    }
-
-    var alineacionTitulo: Alignment {
-        switch self {
-        case .clasico, .arial: return .center
-        default: return .leading
-        }
-    }
-
-    var alineacionTextoTitulo: TextAlignment {
-        switch self {
-        case .clasico, .arial: return .center
-        default: return .leading
-        }
-    }
-
-    // MARK: Color
-
-    /// La hoja es un documento: fondo claro y tinta oscura también en modo
-    /// oscuro, para que el PDF salga igual que en pantalla.
-    var colorFondo: Color {
-        switch self {
-        case .rejilla2026: return Color(red: 0.98, green: 0.97, blue: 0.94)
-        case .editorial: return Color(red: 1.0, green: 0.99, blue: 0.97)
-        default: return .white
-        }
-    }
-
-    var colorAcento: Color {
-        switch self {
-        case .editorial: return Color(red: 0.45, green: 0.16, blue: 0.12)
-        case .maximalista: return Color(red: 0.95, green: 0.35, blue: 0.05)
-        case .rejilla2026: return Color(red: 0.05, green: 0.45, blue: 0.50)
-        case .clasico, .arial: return .black
-        }
-    }
-
-    var colorFondoGlosa: Color {
-        switch self {
-        case .maximalista: return Color(red: 1.0, green: 0.92, blue: 0.82)
-        case .rejilla2026: return Color(red: 0.93, green: 0.95, blue: 0.93)
-        case .editorial: return Color(red: 0.97, green: 0.94, blue: 0.90)
-        default: return Color(red: 0.96, green: 0.96, blue: 0.96)
+    private static func estimarAltoApaisado(_ bloque: BloqueEditorial, estilo: EstiloDemanda) -> CGFloat {
+        switch bloque {
+        case .portadaCasa:
+            return 440
+        case .encabezadoGeneral:
+            return 74
+        case .rotuloSeccion:
+            return 24
+        case .cifrasFuentes:
+            return 110
+        case .graficaBarras(_, let barras):
+            return 84 + CGFloat(barras.count) * 34
+        case .citaDestacada(_, let pre, let acc, let suf):
+            let total = pre.count + (acc?.count ?? 0) + suf.count
+            let lineas = ceil(CGFloat(total) / 32.0)
+            return max(lineas * 27 + 34, 96)
+        case .parrafo(_, _, let crudo):
+            let chars = max(crudo.count, 50)
+            let lineas = ceil(CGFloat(chars) / 48.0)
+            return max(lineas * 21 + 16, 54)
+        case .cronologia:
+            return 250
+        case .notas(let notas):
+            return 38 + CGFloat(notas.count) * 42
         }
     }
 }
 
-/// La demanda maquetada, sin controles. Es la misma vista en pantalla y en
-/// el PDF, salvo el sistema de calor, que es ayuda de redacción y no sale
-/// en el documento final.
-///
-/// Cada párrafo se trata como un hecho. El calor mide cuántas fuentes
-/// distintas lo respaldan, con la meta Minto de tres pruebas por hecho:
-/// 0 sin prueba, 1 débil, 2 media, 3 o más sólida. Las glosas laterales,
-/// al modo de los cuadros de McKinsey o BCG, muestran la fuente citada
-/// junto al párrafo que la usa.
-struct DemandaDocumento: View {
-    let rendered: RenderedDraft
+/// Dibuja una página individual de la demanda con la proporción exacta de su
+/// `FormatoPagina`. Se reutiliza idéntica en pantalla y en `ExportadorPDF`.
+struct PaginaDemandaView: View {
+    let pagina: PaginaEditorial
+    let totalPaginas: Int
     let sources: [Source]
     let estilo: EstiloDemanda
-    let alineacion: AlineacionTexto
-    /// Párrafo tras el que va la cronología, o `nil` si no está insertada.
-    let cronologiaDespuesDeParrafo: Int?
+    let formato: FormatoPagina
+    let tituloCuadro: String
     let mostrarCalor: Bool
     let mostrarGlosas: Bool
-    /// Ancho disponible para decidir si las glosas van al lateral o debajo
-    /// del párrafo. En el PDF es el ancho de la hoja.
-    let anchoDisponible: CGFloat
+    let mostrarRejilla: Bool
 
-    private var glosasLaterales: Bool { anchoDisponible >= 560 }
+    private var tamano: CGSize { formato.tamanoPuntos }
+
+    private var glosasAlMargen: Bool {
+        !formato.esApaisado && estilo != .accesible
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: estilo.espacioParrafo) {
-            encabezado
-            Text("Hechos")
-                .font(estilo.fuenteEncabezado)
-                .textCase(.uppercase)
-                .foregroundStyle(estilo.colorAcento)
-            argumento
-            notas
+        ZStack(alignment: .topLeading) {
+            estilo.colorFondo
+            if mostrarRejilla {
+                FondoRejillaView(paso: estilo.unidad, color: estilo.colorAcento)
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                if pagina.esPortadaApaisada,
+                   let primero = pagina.bloquesIzquierda.first,
+                   case .portadaCasa(let secciones) = primero {
+                    portadaApaisada50x50(secciones: secciones)
+                } else if formato.esApaisado && !pagina.bloquesDerecha.isEmpty {
+                    pliegoApaisadoDosMitades
+                } else {
+                    columnaBloques(pagina.bloquesIzquierda, permiteGlosaLateral: glosasAlMargen)
+                }
+                Spacer(minLength: estilo.unidad)
+                pieDePagina
+            }
+            .padding(estilo.margenHoja)
         }
         .font(estilo.fuenteCuerpo)
         .foregroundStyle(.primary)
-        .padding(estilo.margenHoja)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(estilo.colorFondo)
+        .frame(width: tamano.width, height: tamano.height, alignment: .topLeading)
+        .clipped()
         .environment(\.colorScheme, .light)
     }
 
-    private var encabezado: some View {
+    // MARK: - Portada 50/50 (Presentación 16:9, estilo de la casa)
+
+    private func portadaApaisada50x50(secciones: [String]) -> some View {
+        HStack(alignment: .top, spacing: estilo.unidad * 3.5) {
+            IlustracionGeometricaView(estilo: estilo)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            VStack(alignment: .leading, spacing: estilo.unidad * 1.5) {
+                Text("DRAFTY · INFORME JURÍDICO")
+                    .font(estilo.fuenteEncabezado)
+                    .tracking(1.2)
+                    .foregroundStyle(estilo.colorAcento)
+                Spacer(minLength: 4)
+                tituloCasaBicolor
+                Text(PaginadorEditorial.subtituloDocumento)
+                    .font(estilo.fuenteNota)
+                    .foregroundStyle(.secondary)
+                Divider()
+                indiceEditorial(secciones: secciones)
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var pliegoApaisadoDosMitades: some View {
+        HStack(alignment: .top, spacing: estilo.unidad * 3) {
+            columnaBloques(pagina.bloquesIzquierda, permiteGlosaLateral: false)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+            Rectangle()
+                .fill(estilo.colorAcento.opacity(0.18))
+                .frame(width: 1)
+            columnaBloques(pagina.bloquesDerecha, permiteGlosaLateral: false)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+        }
+    }
+
+    private func columnaBloques(_ bloques: [BloqueEditorial], permiteGlosaLateral: Bool) -> some View {
+        VStack(alignment: .leading, spacing: estilo.espacioParrafo) {
+            ForEach(bloques) { bloque in
+                vistaBloque(bloque, permiteGlosaLateral: permiteGlosaLateral)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func vistaBloque(_ bloque: BloqueEditorial, permiteGlosaLateral: Bool) -> some View {
+        switch bloque {
+        case .portadaCasa(let secciones):
+            portadaVerticalCasa(secciones: secciones)
+        case .encabezadoGeneral:
+            encabezadoGeneral
+        case .rotuloSeccion(let titulo):
+            Text(estilo.usaMayusculas ? titulo.uppercased() : titulo)
+                .font(estilo.fuenteEncabezado)
+                .tracking(estilo.usaMayusculas ? 0.8 : 0)
+                .foregroundStyle(estilo.colorAcento)
+        case .cifrasFuentes(let cifras):
+            bloqueCifrasVerificadas(cifras)
+        case .graficaBarras(let numero, let barras):
+            GraficaBarrasEditorialView(barras: barras, numeroCuadro: numero, estilo: estilo)
+        case .parrafo(_, let segmentos, let crudo):
+            filaParrafo(segmentos: segmentos, crudo: crudo, permiteGlosaLateral: permiteGlosaLateral)
+        case .citaDestacada(_, let pre, let acc, let suf):
+            bloqueCitaDestacada(prefijo: pre, acento: acc, sufijo: suf)
+        case .cronologia:
+            cuadroCronologia
+        case .notas(let lista):
+            bloqueNotas(lista)
+        }
+    }
+
+    // MARK: - Bloques individuales
+
+    private func portadaVerticalCasa(secciones: [String]) -> some View {
+        VStack(alignment: .leading, spacing: estilo.unidad * 1.5) {
+            IlustracionGeometricaView(estilo: estilo)
+                .frame(height: 112)
+            HStack(alignment: .top, spacing: estilo.unidad * 3) {
+                VStack(alignment: .leading, spacing: 6) {
+                    tituloCasaBicolor
+                    Text(PaginadorEditorial.subtituloDocumento)
+                        .font(estilo.fuenteNota)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                indiceEditorial(secciones: secciones)
+                    .frame(width: estilo.anchoGlosa)
+            }
+            Rectangle()
+                .fill(estilo.colorAcento)
+                .frame(height: estilo.grosorRegla)
+        }
+    }
+
+    private var tituloCasaBicolor: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Escrito de")
+                .font(estilo.fuenteTitulo)
+                .foregroundStyle(estilo.colorAcento)
+            Text("demanda")
+                .font(estilo.fuenteTitulo)
+                .foregroundStyle(.primary)
+        }
+    }
+
+    private func indiceEditorial(secciones: [String]) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(estilo.usaMayusculas ? "CONTENIDO" : "Contenido")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(estilo.colorAcento)
+            ForEach(Array(secciones.enumerated()), id: \.offset) { idx, entrada in
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(entrada)
+                        .font(estilo.fuenteGlosa.weight(.medium))
+                        .foregroundStyle(.primary)
+                    Rectangle()
+                        .fill(idx % 2 == 0 ? estilo.colorAcento.opacity(0.35) : estilo.colorTurquesaEditorial.opacity(0.55))
+                        .frame(height: 1.5)
+                }
+            }
+        }
+    }
+
+    private var encabezadoGeneral: some View {
         VStack(
             alignment: estilo.alineacionTitulo == .center ? .center : .leading,
             spacing: estilo.unidad
         ) {
-            Text("ESCRITO DE DEMANDA")
+            Text(estilo.usaMayusculas ? "ESCRITO DE DEMANDA" : "Escrito de demanda")
                 .font(estilo.fuenteTitulo)
                 .tracking(estilo.trackingTitulo)
                 .multilineTextAlignment(estilo.alineacionTextoTitulo)
-            Text("Caso ficticio para demostración")
+            Text(PaginadorEditorial.subtituloDocumento)
                 .font(estilo.fuenteNota)
-                .italic()
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(estilo.alineacionTextoTitulo)
             Rectangle()
                 .fill(estilo.colorAcento)
                 .frame(height: estilo.grosorRegla)
-                .padding(.top, estilo.unidad)
+                .padding(.top, estilo.unidad * 0.5)
         }
         .frame(maxWidth: .infinity, alignment: estilo.alineacionTitulo)
-        .padding(.bottom, estilo.unidad)
+    }
+
+    private func bloqueCifrasVerificadas(_ cifras: [CifraResuelta]) -> some View {
+        HStack(alignment: .top, spacing: estilo.unidad * 2) {
+            ForEach(cifras) { item in
+                VStack(alignment: .leading, spacing: 4) {
+                    Rectangle()
+                        .fill(estilo.colorAcento)
+                        .frame(height: 2.5)
+                    Text(item.cifra)
+                        .font(estilo.fuenteCifraGrande)
+                        .foregroundStyle(estilo.colorAcento)
+                    Text("«\(item.contexto)»")
+                        .font(estilo.fuenteGlosa)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(3)
+                    textoEnlazado("\(item.sourceTitle), p. \(item.sourcePage)", fuenteID: item.sourceID)
+                        .font(estilo.fuenteGlosa.weight(.semibold))
+                }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func bloqueCitaDestacada(prefijo: String, acento: String?, sufijo: String) -> some View {
+        var compuesto = AttributedString("«\(prefijo)")
+        if let acento, !acento.isEmpty {
+            var resaltado = AttributedString(acento)
+            if estilo == .accesible {
+                resaltado.underlineStyle = .single
+            } else {
+                resaltado.foregroundColor = estilo.colorAcentoSecundario
+            }
+            compuesto += resaltado
+        }
+        compuesto += AttributedString("\(sufijo)»")
+
+        return HStack(alignment: .top, spacing: estilo.unidad * 1.5) {
+            Rectangle()
+                .fill(estilo.colorAcento)
+                .frame(width: 4)
+            Text(compuesto)
+                .font(estilo.fuenteCitaDestacada)
+                .foregroundStyle(estilo == .casa ? estilo.colorAcento : .primary)
+                .lineSpacing(3)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.vertical, estilo.unidad * 0.75)
+        .padding(.horizontal, estilo.unidad)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(estilo.colorFondoGlosa.opacity(0.65))
+        .clipShape(RoundedRectangle(cornerRadius: estilo.radioGlosa))
+    }
+
+    // MARK: - Párrafos, Markdown ligero, cajas y glosas
+
+    @ViewBuilder
+    private func filaParrafo(
+        segmentos: [Segment],
+        crudo: String,
+        permiteGlosaLateral: Bool
+    ) -> some View {
+        let limpio = crudo.trimmingCharacters(in: .whitespacesAndNewlines)
+        if limpio.hasPrefix("![") && limpio.hasSuffix("]") {
+            let pie = String(limpio.dropFirst(2).dropLast())
+            marcoImagenReservada(pie: pie)
+        } else if limpio.contains("|"), limpio.hasPrefix("!") {
+            cifrasManualesView(crudo: limpio)
+        } else {
+            let esCaja = limpio.hasPrefix("> ")
+            let pruebas = pruebasEn(segmentos)
+
+            HStack(alignment: .top, spacing: estilo.unidad * 1.5) {
+                if mostrarCalor {
+                    indicadorCalor(pruebas: pruebas)
+                }
+                VStack(alignment: .leading, spacing: estilo.unidad * 0.75) {
+                    cuerpoParrafo(segmentos: segmentos, esCaja: esCaja, crudoLimpio: limpio)
+                    if mostrarGlosas, !permiteGlosaLateral {
+                        glosasDe(segmentos)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                if mostrarGlosas, permiteGlosaLateral {
+                    glosasDe(segmentos)
+                        .frame(width: estilo.anchoGlosa, alignment: .leading)
+                }
+            }
+        }
     }
 
     @ViewBuilder
-    private var argumento: some View {
-        if rendered.paragraphs.isEmpty {
-            Text("El borrador está vacío.")
-                .italic()
-                .foregroundStyle(.secondary)
-        } else {
-            ForEach(Array(rendered.paragraphs.enumerated()), id: \.offset) { indice, segmentos in
-                filaHecho(segmentos: segmentos)
-                if cronologiaDespuesDeParrafo == indice {
-                    cronologia
-                }
-            }
-            // Si el borrador se acortó y la cronología quedó fuera de rango,
-            // se muestra al final en lugar de desaparecer.
-            if let despues = cronologiaDespuesDeParrafo,
-               despues >= rendered.paragraphs.count {
-                cronologia
-            }
-        }
-    }
-
-    /// Un hecho: indicador de calor, texto y, si el ancho lo permite, sus
-    /// glosas al lateral. Si no, las glosas van debajo del párrafo.
-    private func filaHecho(segmentos: [Segment]) -> some View {
-        let pruebas = pruebasEn(segmentos)
-        return HStack(alignment: .top, spacing: estilo.unidad * 1.5) {
-            if mostrarCalor {
-                indicadorCalor(pruebas: pruebas)
-            }
-            VStack(alignment: .leading, spacing: estilo.unidad) {
-                Text(parrafoAtribuido(segmentos))
+    private func cuerpoParrafo(segmentos: [Segment], esCaja: Bool, crudoLimpio: String) -> some View {
+        if crudoLimpio.hasPrefix("#") {
+            let nivel = crudoLimpio.prefix(while: { $0 == "#" }).count
+            Text(parrafoAtribuido(segmentos, quitarPrefijoMarkdown: true))
+                .font(nivel == 1 ? estilo.fuenteCitaDestacada : estilo.fuenteEncabezado)
+                .foregroundStyle(estilo.colorAcento)
+                .fixedSize(horizontal: false, vertical: true)
+        } else if esCaja {
+            HStack(alignment: .top, spacing: estilo.unidad) {
+                Rectangle()
+                    .fill(estilo.colorAcento)
+                    .frame(width: 3)
+                Text(parrafoAtribuido(segmentos, quitarPrefijoCaja: true))
                     .lineSpacing(estilo.interlineado)
                     .multilineTextAlignment(.leading)
-                    .textSelection(.enabled)
-                if mostrarGlosas, !glosasLaterales {
-                    glosasDe(segmentos)
-                }
+                    .fixedSize(horizontal: false, vertical: true)
             }
+            .padding(estilo.unidad * 1.25)
             .frame(maxWidth: .infinity, alignment: .leading)
-            if mostrarGlosas, glosasLaterales {
-                glosasDe(segmentos)
-                    .frame(width: estilo.anchoGlosa, alignment: .leading)
+            .background(estilo.colorFondoGlosa)
+            .clipShape(RoundedRectangle(cornerRadius: estilo.radioGlosa))
+        } else {
+            Text(parrafoAtribuido(segmentos))
+                .lineSpacing(estilo.interlineado)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func marcoImagenReservada(pie: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ZStack {
+                RoundedRectangle(cornerRadius: estilo.radioGlosa)
+                    .fill(estilo.colorFondoGlosa)
+                    .frame(height: 84)
+                RoundedRectangle(cornerRadius: estilo.radioGlosa)
+                    .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+                    .foregroundStyle(estilo.colorAcento.opacity(0.5))
+                    .frame(height: 84)
+                Text("Espacio reservado · \(pie)")
+                    .font(estilo.fuenteGlosa)
+                    .foregroundStyle(.secondary)
+            }
+            Text(pie)
+                .font(estilo.fuenteGlosa)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func cifrasManualesView(crudo: String) -> some View {
+        let filas = crudo
+            .split(separator: "\n")
+            .compactMap { linea -> (String, String)? in
+                let t = linea.trimmingCharacters(in: .whitespaces)
+                guard t.hasPrefix("!") else { return nil }
+                let partes = t.dropFirst().split(separator: "|", maxSplits: 1).map {
+                    $0.trimmingCharacters(in: .whitespaces)
+                }
+                guard partes.count == 2 else { return nil }
+                return (partes[0], partes[1])
+            }
+        return HStack(alignment: .top, spacing: estilo.unidad * 2) {
+            ForEach(Array(filas.enumerated()), id: \.offset) { _, par in
+                VStack(alignment: .leading, spacing: 4) {
+                    Rectangle().fill(estilo.colorAcento).frame(height: 2)
+                    Text(par.0)
+                        .font(estilo.fuenteCifraGrande)
+                        .foregroundStyle(estilo.colorAcento)
+                    Text(par.1)
+                        .font(estilo.fuenteGlosa)
+                        .foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
     }
 
-    /// Fuentes distintas que respaldan el hecho. Repetir la misma fuente no
-    /// suma: la meta Minto es tres pruebas, no tres citas.
+    // MARK: - Calor Minto y glosas
+
     private func pruebasEn(_ segmentos: [Segment]) -> Int {
         var ids: Set<String> = []
         for segmento in segmentos {
@@ -324,12 +688,12 @@ struct DemandaDocumento: View {
         VStack(spacing: 2) {
             RoundedRectangle(cornerRadius: 2)
                 .fill(colorCalor(pruebas: pruebas))
-                .frame(width: 5, height: 28)
+                .frame(width: 5, height: 24)
             Text("\(min(pruebas, 3))/3")
-                .font(.system(size: 9, design: .monospaced))
+                .font(.system(size: 8.5, design: .monospaced))
                 .foregroundStyle(.secondary)
         }
-        .frame(width: 26)
+        .frame(width: 24)
         .help(textoCalor(pruebas: pruebas))
     }
 
@@ -351,93 +715,116 @@ struct DemandaDocumento: View {
         }
     }
 
-    /// Cuadros laterales con las fuentes citadas en el párrafo, al modo de
-    /// las glosas de McKinsey o BCG: qué es, de dónde sale y en qué página.
     @ViewBuilder
     private func glosasDe(_ segmentos: [Segment]) -> some View {
         let citadas = fuentesCitadasEn(segmentos)
         if !citadas.isEmpty {
-            VStack(alignment: .leading, spacing: estilo.unidad) {
-                ForEach(citadas) { fuente in
-                    VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: estilo.unidad * 0.75) {
+                ForEach(citadas, id: \.fuente.id) { item in
+                    VStack(alignment: .leading, spacing: 2) {
                         textoEnlazado(
-                            "\(fuente.title), p. \(fuente.page)",
-                            fuenteID: fuente.id
+                            "\(item.numero). \(item.fuente.title), p. \(item.fuente.page)",
+                            fuenteID: item.fuente.id
                         )
                         .font(estilo.fuenteGlosa.weight(.semibold))
-                        Text(fuente.excerpt)
+                        Text(item.fuente.excerpt)
                             .font(estilo.fuenteGlosa)
                             .foregroundStyle(.secondary)
+                            .lineLimit(3)
                     }
-                    .padding(estilo.unidad + 2)
+                    .padding(estilo.unidad)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(estilo.colorFondoGlosa)
                     .clipShape(RoundedRectangle(cornerRadius: estilo.radioGlosa))
                     .overlay(
                         RoundedRectangle(cornerRadius: estilo.radioGlosa)
-                            .stroke(estilo.colorAcento.opacity(0.35), lineWidth: 1)
+                            .stroke(estilo.colorAcento.opacity(0.28), lineWidth: 1)
                     )
                 }
             }
         }
     }
 
-    private func fuentesCitadasEn(_ segmentos: [Segment]) -> [Source] {
+    private func fuentesCitadasEn(_ segmentos: [Segment]) -> [(numero: Int, fuente: Source)] {
         var vistas: Set<String> = []
-        var resultado: [Source] = []
+        var resultado: [(Int, Source)] = []
         for segmento in segmentos {
-            if case .note(_, let fuenteID) = segmento,
+            if case .note(let numero, let fuenteID) = segmento,
                !vistas.contains(fuenteID),
                let fuente = sources.first(where: { $0.id == fuenteID }) {
                 vistas.insert(fuenteID)
-                resultado.append(fuente)
+                resultado.append((numero, fuente))
             }
         }
         return resultado
     }
 
-    private var cronologia: some View {
-        VStack(alignment: .leading, spacing: estilo.unidad) {
-            Text("Cronología de hechos")
-                .font(estilo.fuenteEncabezado)
-                .textCase(.uppercase)
-                .foregroundStyle(estilo.colorAcento)
-            Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 6) {
-                GridRow {
-                    Text("Fecha").fontWeight(.semibold)
-                    Text("Hecho").fontWeight(.semibold)
-                    Text("Fuente").fontWeight(.semibold)
+    // MARK: - Cuadro 1 (Línea de tiempo + tabla con filetes horizontales)
+
+    private var cuadroCronologia: some View {
+        VStack(alignment: .leading, spacing: estilo.unidad * 0.75) {
+            HStack(spacing: 8) {
+                if estilo == .casa {
+                    Text("CUADRO 1")
+                        .font(.system(size: 9.5, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2.5)
+                        .background(Capsule().fill(estilo.colorAcento))
+                } else {
+                    Text(estilo.usaMayusculas ? "CUADRO 1" : "Cuadro 1")
+                        .font(estilo.fuenteGlosa.weight(.bold))
+                        .foregroundStyle(estilo.colorAcento)
                 }
-                Divider()
-                    .gridCellColumns(3)
-                ForEach(DemoCase.chronology) { hecho in
-                    GridRow {
-                        Text(hecho.date)
-                            .frame(width: 84, alignment: .leading)
-                        Text(hecho.summary)
-                        fuenteEnlazada(id: hecho.sourceID)
-                            .frame(width: 150, alignment: .leading)
-                    }
-                }
+                Spacer()
             }
-            .font(estilo.fuenteNota)
+
+            Text(tituloCuadro.isEmpty ? "Cronología de hechos" : tituloCuadro)
+                .font(estilo.fuenteEncabezado)
+                .foregroundStyle(.primary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            LineaTiempoVectorialView(
+                hechos: DemoCase.chronology,
+                sources: sources,
+                estilo: estilo
+            )
+
+            Rectangle().fill(estilo.colorAcento.opacity(0.5)).frame(height: 1)
+            ForEach(DemoCase.chronology) { hecho in
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(hecho.date)
+                        .fontWeight(.semibold)
+                        .frame(width: 78, alignment: .leading)
+                    Text(hecho.summary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    fuenteEnlazada(id: hecho.sourceID)
+                        .frame(width: 142, alignment: .leading)
+                }
+                .font(estilo.fuenteGlosa)
+                .padding(.vertical, 2)
+                Rectangle().fill(Color.secondary.opacity(0.2)).frame(height: 0.75)
+            }
+            Text("Fuente: expediente documental citado en el escrito.")
+                .font(.system(size: 9.5))
+                .foregroundStyle(.secondary)
         }
-        .padding(.vertical, estilo.unidad / 2)
+        .padding(.vertical, estilo.unidad * 0.5)
     }
 
-    @ViewBuilder
-    private var notas: some View {
-        if !rendered.notes.isEmpty {
-            Divider()
-            Text("Notas")
+    // MARK: - Notas y Pie de página
+
+    private func bloqueNotas(_ lista: [Note]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Rectangle().fill(estilo.colorAcento.opacity(0.35)).frame(height: 1)
+            Text(estilo.usaMayusculas ? "FUENTES CITADAS" : "Fuentes citadas")
                 .font(estilo.fuenteEncabezado)
-                .textCase(.uppercase)
                 .foregroundStyle(estilo.colorAcento)
-            ForEach(rendered.notes) { nota in
+            ForEach(lista) { nota in
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text("\(nota.number).")
                         .fontWeight(.semibold)
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 1.5) {
                         textoEnlazado(
                             "\(nota.source.title), p. \(nota.source.page).",
                             fuenteID: nota.source.id
@@ -451,21 +838,33 @@ struct DemandaDocumento: View {
         }
     }
 
-    /// Enlace a una fuente por su ID. Si el ID ya no está entre las fuentes,
-    /// se muestra marcado y sin enlace, igual que un token desconocido.
+    private var pieDePagina: some View {
+        VStack(spacing: 4) {
+            Rectangle()
+                .fill(Color.secondary.opacity(0.25))
+                .frame(height: 0.75)
+            HStack {
+                Text("Drafty · \(PaginadorEditorial.tituloDocumento)")
+                Spacer()
+                Text("\(pagina.numero) / \(totalPaginas)")
+                    .monospacedDigit()
+            }
+            .font(.system(size: 9.5))
+            .foregroundStyle(.secondary)
+        }
+    }
+
+    // MARK: - Construcción de texto atribuido y enlaces
+
     @ViewBuilder
     private func fuenteEnlazada(id: String) -> some View {
         if let fuente = sources.first(where: { $0.id == id }) {
             textoEnlazado("\(fuente.title), p. \(fuente.page)", fuenteID: fuente.id)
         } else {
-            Text(id)
-                .foregroundStyle(.red)
+            Text(id).foregroundStyle(.red)
         }
     }
 
-    /// Texto enlazado a una fuente con la misma URL interna de las
-    /// llamadas de nota. Es texto y no botón para que también se dibuje
-    /// tal cual en el PDF.
     private func textoEnlazado(_ texto: String, fuenteID: String) -> some View {
         var atribuido = AttributedString(texto)
         atribuido.link = URL(string: "drafty://fuente/\(fuenteID)")
@@ -473,23 +872,36 @@ struct DemandaDocumento: View {
             .multilineTextAlignment(.leading)
     }
 
-    /// Un párrafo como un solo texto: la llamada de nota va en superíndice y
-    /// enlazada con una URL interna que el panel intercepta para abrir la
-    /// fuente. La llamada va pegada a la palabra anterior, como en la web.
-    private func parrafoAtribuido(_ segmentos: [Segment]) -> AttributedString {
+    private func parrafoAtribuido(
+        _ segmentos: [Segment],
+        quitarPrefijoCaja: Bool = false,
+        quitarPrefijoMarkdown: Bool = false
+    ) -> AttributedString {
         var resultado = AttributedString()
         for (indice, segmento) in segmentos.enumerated() {
             switch segmento {
-            case .text(let texto):
-                var texto = texto
+            case .text(let original):
+                var texto = original
+                if indice == 0 {
+                    if quitarPrefijoCaja, texto.hasPrefix("> ") {
+                        texto = String(texto.dropFirst(2))
+                    } else if quitarPrefijoMarkdown {
+                        texto = String(texto.drop(while: { $0 == "#" || $0 == " " }))
+                    }
+                }
                 if indice + 1 < segmentos.count, case .note = segmentos[indice + 1] {
                     while texto.last == " " || texto.last == "\t" || texto.last == "\n" {
                         texto.removeLast()
                     }
                 }
-                resultado += AttributedString(texto)
+                if indice == 0, !quitarPrefijoMarkdown {
+                    resultado += destacarEntradaJuridica(en: texto)
+                } else {
+                    resultado += AttributedString(texto)
+                }
             case .note(let numero, let fuenteID):
-                var llamada = AttributedString(superindice(numero))
+                let textoLlamada = estilo == .accesible ? " [\(numero)]" : superindice(numero)
+                var llamada = AttributedString(textoLlamada)
                 llamada.link = URL(string: "drafty://fuente/\(fuenteID)")
                 resultado += llamada
             case .unknown(let token):
@@ -498,16 +910,20 @@ struct DemandaDocumento: View {
                 resultado += marcado
             }
         }
-        if alineacion == .justificado {
-            // SwiftUI no tiene alineación justificada propia; se pide con
-            // el estilo de párrafo. Hay que comprobar en la Mac que el
-            // texto lo respeta; si no, toca envolver un NSTextView.
-            let estiloParrafo = NSMutableParagraphStyle()
-            estiloParrafo.alignment = .justified
-            estiloParrafo.lineSpacing = estilo.interlineado
-            resultado.paragraphStyle = estiloParrafo
-        }
         return resultado
+    }
+
+    /// Destaca rótulos iniciales como «PRIMERO.», «SEGUNDO.», «TERCERO.» o «ÚNICO.».
+    private func destacarEntradaJuridica(en texto: String) -> AttributedString {
+        let prefijos = ["PRIMERO.", "SEGUNDO.", "TERCERO.", "CUARTO.", "QUINTO.", "ÚNICO."]
+        for prefijo in prefijos where texto.hasPrefix(prefijo) {
+            var rotulo = AttributedString(prefijo)
+            rotulo.foregroundColor = estilo.colorAcento
+            rotulo.inlinePresentationIntent = .stronglyEmphasized
+            let resto = AttributedString(String(texto.dropFirst(prefijo.count)))
+            return rotulo + resto
+        }
+        return AttributedString(texto)
     }
 
     private func superindice(_ numero: Int) -> String {
