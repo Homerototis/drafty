@@ -338,8 +338,34 @@ const server = http.createServer((req, res) => {
   await casa.selectOption('#pres-format', 'oficio');
   ok('formato: oficio, misma anchura y páginas más altas', await casa.evaluate(() => { const d = document.getElementById('pres-document'); const l = [...d.querySelectorAll('.lamina:not(.is-larga)')]; return d.getBoundingClientRect().width <= 816 && l.length >= 1 && l.every(x => Math.abs(x.clientWidth / x.clientHeight - 216 / 340) < 0.02) && document.getElementById('pres-page-size').textContent.includes('216mm 340mm'); }));
   await casa.selectOption('#pres-format', 'presentacion');
-  ok('formato: presentación 16:9, apaisada', await casa.evaluate(() => { const d = document.getElementById('pres-document'); return d.classList.contains('format-presentacion') && document.getElementById('pres-page-size').textContent.includes('338.67mm 190.5mm') && [...d.querySelectorAll('.lamina')].length >= 3 && [...d.querySelectorAll('.lamina:not(.is-larga)')].every(l => l.scrollHeight <= l.clientHeight + 1 && Math.abs(l.clientWidth / l.clientHeight - 16 / 9) < 0.03); }));
-  ok('formato: en 16:9 nada se sale de su lámina y cada una lleva su pie', await casa.evaluate(() => { const l = [...document.querySelectorAll('#pres-document .lamina')]; return l.every(x => x.querySelector('.lamina-pie')) && !!l[0].querySelector('h3') && [...document.querySelectorAll('#pres-document .row')].every(r => { const lam = r.closest('.lamina'); const box = lam.getBoundingClientRect(); const rr = r.getBoundingClientRect(); return lam.classList.contains('is-larga') || (rr.bottom <= box.bottom + 1 && rr.right <= box.right + 1); }) && l[l.length - 1].querySelector('.lamina-pie').textContent.endsWith(l.length + ' de ' + l.length); }));
+  const pagePicker = casa.locator('#pres-page');
+  const count = await pagePicker.evaluate(select => select.options.length);
+  ok('formato: presentación 16:9 abre en la portada', await casa.evaluate(() => {
+    const doc = document.getElementById('pres-document');
+    const shown = doc.querySelector('.lamina:not(.is-page-hidden)');
+    return doc.classList.contains('format-presentacion') && shown?.classList.contains('lamina-portada') &&
+      document.getElementById('pres-page-size').textContent.includes('338.67mm 190.5mm');
+  }) && count >= 3);
+  const contained = [];
+  for (let page = 1; page <= count; page += 1) {
+    await pagePicker.selectOption({ value: String(page) });
+    contained.push(await casa.evaluate(() => {
+      const shown = [...document.querySelectorAll('#pres-document .lamina')].filter(l => getComputedStyle(l).display !== 'none');
+      if (shown.length !== 1) return false;
+      const frame = shown[0].getBoundingClientRect();
+      return Math.abs(frame.width / frame.height - 16 / 9) < 0.02 && shown[0].querySelector('.lamina-pie') &&
+        (shown[0].clientHeight >= shown[0].scrollHeight - 1 || !!shown[0].querySelector('.lamina-cuerpo'));
+    }));
+  }
+  ok('formato: el selector muestra una lámina contenida a la vez', contained.every(Boolean));
+  await casa.locator('.lamina:not(.is-page-hidden)').focus();
+  await casa.keyboard.press('Home');
+  ok('formato: Inicio vuelve a la portada con teclado', await pagePicker.inputValue() === '1');
+  await casa.emulateMedia({ media: 'print' });
+  ok('formato: al imprimir aparecen todas las láminas', await casa.evaluate(() => {
+    return [...document.querySelectorAll('#pres-document .lamina')].every(page => getComputedStyle(page).display !== 'none');
+  }));
+  await casa.emulateMedia({ media: 'screen' });
   await casa.selectOption('#pres-format', 'carta');
   await casa.selectOption('#pres-style', 'clasico');
   ok('casa: los demás estilos no muestran índice ni portada', await casa.evaluate(() => getComputedStyle(document.querySelector('.doc-index')).display === 'none' && getComputedStyle(document.querySelector('.doc-cover')).display === 'none'));

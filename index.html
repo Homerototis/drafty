@@ -1787,13 +1787,42 @@
   .style-casa .lamina .doc-cover { margin: -36px -48px 28px; height: 38%; min-height: 110px; }
   .style-casa.format-carta .lamina .doc-cover, .style-casa.format-oficio .lamina .doc-cover { margin: -64px -56px 32px; height: 150px; min-height: 0; }
   .style-casa .lamina-portada h3 { max-width: 22ch; }
-  .style-casa .lamina > h4 { margin: 0 0 20px; padding: 0 0 8px; border: 0; border-bottom: 3px solid var(--k-blue); font: 700 1.55em/1.15 Georgia, "Iowan Old Style", serif; letter-spacing: -0.01em; text-transform: none; color: #0b0b0b; }
-  .style-casa .lamina > h4.notes-heading { border-bottom-color: var(--k-magenta); }
+  .style-casa .lamina > h4, .style-casa .lamina-cuerpo > h4 { margin: 0 0 20px; padding: 0 0 8px; border: 0; border-bottom: 3px solid var(--k-blue); font: 700 1.55em/1.15 Georgia, "Iowan Old Style", serif; letter-spacing: -0.01em; text-transform: none; color: #0b0b0b; }
+  .style-casa .lamina h4.notes-heading { border-bottom-color: var(--k-magenta); }
   .style-casa .lamina-indice { display: grid; align-content: center; }
   .style-casa .lamina-indice .doc-index { margin: 0; }
+  .presentation-pager { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s08); }
+  @media screen {
+    .sheet.format-presentacion .lamina {
+      --slide-inset: clamp(12px, 4cqw, 48px);
+      padding: var(--slide-inset) var(--slide-inset) max(32px, var(--slide-inset));
+      min-height: 0;
+    }
+    .sheet.has-slide-viewer .lamina.is-page-hidden { display: none; }
+    .sheet.format-presentacion .lamina.is-larga { display: block; aspect-ratio: 16 / 9; overflow: hidden; }
+    .sheet.format-presentacion .lamina-cuerpo { height: 100%; min-width: 0; overflow: auto; }
+    .sheet.format-presentacion .lamina-pie {
+      display: flex;
+      right: var(--slide-inset);
+      max-width: calc(100% - var(--slide-inset) * 2);
+      white-space: nowrap;
+    }
+    .sheet.format-presentacion .lamina-titulo { overflow: hidden; text-overflow: ellipsis; }
+    .sheet.format-presentacion .lamina-folio { flex: none; margin-inline-start: 0.3em; }
+    .sheet.format-presentacion .lamina .doc-cover { height: clamp(28px, 8cqw, 112px); min-height: 0; margin: 0 0 8px; }
+    .sheet.format-presentacion .lamina-portada h3 { max-width: none; margin-bottom: 8px; font-size: clamp(1rem, 5cqw, 2.75rem); }
+    .sheet.format-presentacion .lamina-portada .sheet-sub { margin-bottom: 0; padding-bottom: 0; }
+    .sheet.format-presentacion table.chronology { table-layout: fixed; }
+    .sheet.format-presentacion .lamina table.chronology td:first-child { white-space: normal; }
+    .sheet.format-presentacion :is(.lamina, .lamina-cuerpo):focus-visible {
+      outline: 2px solid var(--cds-button-primary);
+      outline-offset: -2px;
+    }
+  }
   @media print {
     .sheet .lamina { aspect-ratio: auto; overflow: visible; min-height: 0; margin: 0; padding: 0; border: 0; box-shadow: none; break-after: page; }
     .sheet .lamina:last-child { break-after: auto; }
+    .sheet .lamina-cuerpo { display: contents; }
     .sheet .lamina-pie { position: static; margin-top: 12px; text-align: right; }
     .style-casa .lamina .doc-cover { margin: 0 0 20px; height: 110px; }
   }
@@ -2050,6 +2079,12 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     <button type="button" id="pres-proposal-dismiss">Descartar</button>
   </div>
   <p id="pres-status" class="pres-status" role="status" aria-live="polite"></p>
+  <nav id="pres-pager" class="pres-toolbar presentation-pager" aria-label="Páginas de la presentación" hidden>
+    <button type="button" id="pres-prev-page">Anterior</button>
+    <label>Página <select id="pres-page"></select></label>
+    <span id="pres-page-total"></span>
+    <button type="button" id="pres-next-page">Siguiente</button>
+  </nav>
   <article id="pres-document" class="sheet style-editorial" aria-label="Demanda maquetada"></article>
 </section>
 <!-- PRESENTACION:FIN · marcado -->
@@ -2816,6 +2851,14 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
   var statusLine = document.getElementById('pres-status');
   var proposalBox = document.getElementById('pres-proposal');
   var proposalText = document.getElementById('pres-proposal-text');
+  var pager = document.getElementById('pres-pager');
+  var pageSelect = document.getElementById('pres-page');
+  var pageTotal = document.getElementById('pres-page-total');
+  var previousPage = document.getElementById('pres-prev-page');
+  var nextPage = document.getElementById('pres-next-page');
+  var previewSlides = [];
+  var previewPage = 0;
+  var previewWidth = 0;
 
   function el(tag, className, text) {
     var node = document.createElement(tag);
@@ -3365,10 +3408,52 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
       return false;
     });
     slides.forEach(function (slide, number) {
-      // Un bloque más alto que una lámina la alarga, en vez de recortarse.
-      if (slide.scrollHeight > slide.clientHeight + 1) { slide.classList.add('is-larga'); }
-      slide.appendChild(el('p', 'lamina-pie', 'Drafty · ' + title + ' · ' + (number + 1) + ' de ' + slides.length));
+      var exceedsFrame = slide.scrollHeight > slide.clientHeight + 1 || slide.scrollWidth > slide.clientWidth + 1;
+      if (exceedsFrame) {
+        slide.classList.add('is-larga');
+        if (state.format === 'presentacion') {
+          var content = el('div', 'lamina-cuerpo');
+          content.tabIndex = 0;
+          content.setAttribute('aria-label', 'Contenido desplazable de la página ' + (number + 1));
+          while (slide.firstChild) { content.appendChild(slide.firstChild); }
+          slide.appendChild(content);
+        }
+      }
+      var footer = el('p', 'lamina-pie');
+      footer.appendChild(el('span', 'lamina-titulo', 'Drafty · ' + title));
+      footer.appendChild(el('span', 'lamina-folio', ' · ' + (number + 1) + ' de ' + slides.length));
+      slide.appendChild(footer);
     });
+    return slides;
+  }
+
+  function showPreviewPage(index) {
+    if (!previewSlides.length) { return; }
+    previewPage = Math.max(0, Math.min(index, previewSlides.length - 1));
+    previewSlides.forEach(function (slide, number) {
+      slide.classList.toggle('is-page-hidden', number !== previewPage);
+    });
+    pageSelect.value = String(previewPage + 1);
+    previousPage.disabled = previewPage === 0;
+    nextPage.disabled = previewPage === previewSlides.length - 1;
+  }
+
+  function setupPreviewPager(slides) {
+    previewSlides = slides;
+    doc.classList.add('has-slide-viewer');
+    pager.hidden = false;
+    pageSelect.textContent = '';
+    slides.forEach(function (slide, index) {
+      var number = index + 1;
+      var option = el('option', '', index === 0 ? '1 · Portada' : String(number));
+      option.value = String(number);
+      pageSelect.appendChild(option);
+      slide.tabIndex = 0;
+      slide.setAttribute('aria-label', 'Página ' + number + ' de ' + slides.length);
+    });
+    pageTotal.textContent = 'de ' + slides.length;
+    showPreviewPage(previewPage);
+    previewWidth = doc.clientWidth;
   }
 
   function wideRow(node) {
@@ -3382,6 +3467,9 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     var view = interpret(draft);
     var count = view.paragraphs.length;
     var hasFacts = chronologyFacts(draft.sources).length > 0;
+    if (state.format !== 'presentacion' || !doc.classList.contains('format-presentacion')) { previewPage = 0; }
+    previewSlides = [];
+    pager.hidden = true;
 
     if (state.chronologyAfter !== null && count > 0 && state.chronologyAfter > count - 1) {
       state.chronologyAfter = count - 1;
@@ -3486,7 +3574,10 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     doc.appendChild(el('p', 'doc-footer', 'Drafty · ' + (state.title.trim() || currentCase.title)));
 
     // Si el contenido no cabe en una página, se añaden páginas.
-    if (!CONTINUOUS) { paginateSlides(body); }
+    if (!CONTINUOUS) {
+      var slides = paginateSlides(body);
+      if (state.format === 'presentacion') { setupPreviewPager(slides); }
+    }
 
     renderControls(count, hasFacts);
   }
@@ -3615,7 +3706,12 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     var entry = event.target.closest('.doc-index-link');
     if (entry) {
       var target = document.getElementById(entry.getAttribute('data-target'));
-      if (target) { target.scrollIntoView({ block: 'start', behavior: 'smooth' }); target.focus({ preventScroll: true }); }
+      if (target) {
+        var page = previewSlides.indexOf(target.closest('.lamina'));
+        if (page >= 0) { showPreviewPage(page); }
+        target.scrollIntoView({ block: page >= 0 ? 'nearest' : 'start', behavior: 'smooth' });
+        target.focus({ preventScroll: true });
+      }
       return;
     }
     var button = event.target.closest('button[data-source-id]');
@@ -3744,6 +3840,26 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     render();
   });
   printButton.addEventListener('click', function () { window.print(); });
+  previousPage.addEventListener('click', function () { showPreviewPage(previewPage - 1); });
+  nextPage.addEventListener('click', function () { showPreviewPage(previewPage + 1); });
+  pageSelect.addEventListener('change', function () { showPreviewPage(Number(pageSelect.value) - 1); });
+  doc.addEventListener('keydown', function (event) {
+    if (!previewSlides.includes(event.target)) { return; }
+    var destinations = {
+      ArrowLeft: previewPage - 1, PageUp: previewPage - 1,
+      ArrowRight: previewPage + 1, PageDown: previewPage + 1,
+      Home: 0, End: previewSlides.length - 1
+    };
+    if (!Object.prototype.hasOwnProperty.call(destinations, event.key)) { return; }
+    event.preventDefault();
+    showPreviewPage(destinations[event.key]);
+    previewSlides[previewPage].focus({ preventScroll: true });
+  });
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver(function () {
+      if (previewSlides.length && !window.matchMedia('print').matches && Math.abs(doc.clientWidth - previewWidth) >= 1) { render(); }
+    }).observe(doc);
+  }
 
   document.addEventListener('drafty:draftchange', render);
   render();
