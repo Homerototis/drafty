@@ -1799,7 +1799,7 @@
 
   /* La hoja crece con su contenido aunque el panel sea una columna flexible. */
   #pres-document { flex: none; }
-  @media print { dialog.reader { display: none !important; } }
+  @media print { dialog.reader, #pres-editorial { display: none !important; } }
 </style>
 <!-- LECTOR:FIN -->
 
@@ -1970,6 +1970,20 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
       <button type="button" id="pres-c-reset">Restablecer</button>
     </div>
     <p id="pres-c-warning" class="custom-warning" role="status" aria-live="polite"></p>
+  </details>
+  <details id="pres-editorial">
+    <summary>Proyecto y motor editorial</summary>
+    <div class="pres-toolbar">
+      <button type="button" id="pres-save-project">Guardar proyecto</button>
+      <label>Abrir proyecto <input type="file" id="pres-open-project" accept=".json"></label>
+      <label>Abrir plan <input type="file" id="pres-open-plan" accept=".json"></label>
+      <button type="button" id="pres-request-plan">Pedir plan a la IA</button>
+      <button type="button" id="pres-typeset">Maquetar PDF</button>
+    </div>
+    <p id="pres-editorial-status" role="status"></p>
+    <div id="pres-plan-review" hidden></div>
+    <a id="pres-editorial-download" download="drafty.pdf" hidden>Descargar PDF</a>
+    <iframe id="pres-editorial-preview" title="Vista previa del PDF" width="100%" height="580" hidden></iframe>
   </details>
   <div id="pres-proposal" class="pres-proposal" hidden>
     <p id="pres-proposal-text"></p>
@@ -2222,7 +2236,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     if (!title || !excerpt) { return ''; }
     var el = document.createElement('article');
     el.className = 'source';
-    el.id = makeId(title);
+    el.id = data.savedId || makeId(title);
     el.tabIndex = -1;
     el.setAttribute('data-page', String(Math.max(1, parseInt(data.page, 10) || 1)));
     el.setAttribute('data-origin', Object.prototype.hasOwnProperty.call(ORIGINS, data.origin) ? data.origin : 'web');
@@ -2250,6 +2264,10 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     if (data.after && data.after.parentNode === sourceList) {
       el.classList.add('is-fragment');
       el.setAttribute('data-doc', data.after.id);
+      if (data.range) {
+        el.setAttribute('data-start', data.range.start);
+        el.setAttribute('data-end', data.range.end);
+      }
       // Cada pasaje nuevo va debajo de su documento y de los pasajes anteriores.
       var anchor = data.after;
       while (anchor.nextElementSibling && anchor.nextElementSibling.getAttribute('data-doc') === data.after.id) {
@@ -2407,8 +2425,10 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
       doc.summarySource = 'local';
     }).then(function () {
       clearTimeout(timer);
-      renderDocument(doc);
-      notifyDraftChange();
+      if (documents.includes(doc)) {
+        renderDocument(doc);
+        notifyDraftChange();
+      }
     });
   }
 
@@ -2482,18 +2502,23 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
   // Lee la selección actual si está dentro del lector.
   function readSelection() {
     var selection = window.getSelection();
-    var text = selection ? selection.toString().replace(/\s*\n\s*/g, ' ').trim() : '';
     var range = selection && selection.rangeCount ? selection.getRangeAt(0) : null;
     var startNode = range ? range.startContainer : null;
     var startElement = startNode ? (startNode.nodeType === 1 ? startNode : startNode.parentElement) : null;
     var page = startElement ? startElement.closest('.reader-page') : null;
-    return text && page && readerBody.contains(page) ? { text: text, page: page } : null;
+    if (!page || !readerBody.contains(page) || startNode !== page.lastChild || range.endContainer !== startNode) { return null; }
+    var raw = startNode.textContent.slice(range.startOffset, range.endOffset);
+    var text = raw.trim();
+    if (!text) { return null; }
+    var start = range.startOffset + raw.length - raw.trimStart().length;
+    return { text: text, page: page, range: { start: start, end: start + text.length } };
   }
 
   // Algunos navegadores sueltan la selección al pulsar un botón: se recuerda la última.
   document.addEventListener('selectionchange', function () {
     var current = readSelection();
-    if (current) { lastSelection = current; }
+    var selection = window.getSelection();
+    if (current || selection && !selection.isCollapsed) { lastSelection = current; }
   });
 
   function citeSelection() {
@@ -2504,8 +2529,6 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
       readerStatus.textContent = 'Primero selecciona con el ratón el pasaje que quieres citar.';
       return '';
     }
-    text = text.replace(/^Página \d+\s*/, '');
-    if (text.length > MAX_EXCERPT) { text = text.slice(0, MAX_EXCERPT).replace(/\s+\S*$/, '') + '…'; }
     var doc = openDocument;
     var id = addSource({
       title: doc.title,
@@ -2515,6 +2538,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
       url: doc.url,
       file: doc.file,
       captured: doc.captured,
+      range: picked.range,
       after: document.getElementById(doc.id)
     });
     closeReader();
@@ -2610,7 +2634,115 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
   sourceNodes().forEach(decorate);
   syncOriginFields();
 
+  function projectSnapshot(title) {
+    var sources = sourceNodes().map(function (node) {
+      var source = readSource(node);
+      var doc = documents.find(function (item) { return item.id === node.getAttribute('data-doc'); });
+      var page = doc && doc.pages[source.page - 1];
+      var start = page && node.hasAttribute('data-start') ? Number(node.getAttribute('data-start')) : -1;
+      var end = start + source.excerpt.length;
+      // Solo se archiva un rango si cada carácter coincide con el documento.
+      var result = {
+        id: source.id, title: source.title, page: source.page, excerpt: source.excerpt,
+        origin: source.origin, url: source.url || null, consultedAt: source.captured || null,
+        date: source.date, fact: source.fact, file: source.file
+      };
+      if (start >= 0 && page.slice(start, end) === source.excerpt) {
+        result.documentID = doc.id;
+        result.range = { start: start, end: end };
+      } else if (page?.includes(source.excerpt)) {
+        result.documentID = doc.id;
+      }
+      return result;
+    });
+    return {
+      version: 1,
+      title: title,
+      draft: { text: draft.value, sources: sources },
+      documents: documents.map(function (doc) {
+        var citation = sources.find(function (source) { return source.documentID === doc.id; });
+        return {
+          id: doc.id, title: doc.title, pages: doc.pages.slice(), origin: doc.origin,
+          url: doc.url || null, consultedAt: doc.captured, date: doc.date || null,
+          fact: doc.date && citation ? citation.excerpt : null,
+          estimated: doc.estimated, summary: doc.summary, file: doc.file, summarySource: doc.summarySource
+        };
+      })
+    };
+  }
+
+  function restoreProject(project) {
+    if (project?.version !== 1 || typeof project.title !== 'string' || typeof project.draft?.text !== 'string' ||
+        !Array.isArray(project.draft.sources) || !Array.isArray(project.documents)) {
+      throw new Error('El archivo no es un proyecto Drafty v1.');
+    }
+    var ids = new Set();
+    function verifyId(entry) {
+      var existing = entry && document.getElementById(entry.id);
+      if (!entry || typeof entry.id !== 'string' || !/^[a-z0-9-]+$/.test(entry.id) ||
+          ids.has(entry.id) || existing && !sourceList.contains(existing) ||
+          typeof entry.title !== 'string' || !entry.title.trim()) {
+        throw new Error('El proyecto tiene un ID o título inválido.');
+      }
+      ids.add(entry.id);
+    }
+    var docsByID = new Map();
+    project.documents.forEach(function (item) {
+      verifyId(item);
+      if (!Array.isArray(item.pages) || !item.pages.length ||
+          !item.pages.every(function (page) { return typeof page === 'string'; })) {
+        throw new Error('El proyecto contiene un documento sin páginas válidas.');
+      }
+      docsByID.set(item.id, item);
+    });
+    project.draft.sources.forEach(function (source) {
+      verifyId(source);
+      if (!Number.isInteger(source.page) || source.page < 1 || typeof source.excerpt !== 'string' || !source.excerpt.trim()) {
+        throw new Error('El proyecto tiene una cita inválida.');
+      }
+      if (source.documentID) {
+        var page = docsByID.get(source.documentID)?.pages[source.page - 1];
+        var range = source.range;
+        if (typeof page !== 'string' || (range
+          ? (!Number.isInteger(range.start) || !Number.isInteger(range.end) || range.start < 0 ||
+             range.end > page.length || range.start >= range.end || page.slice(range.start, range.end) !== source.excerpt)
+          : !page.includes(source.excerpt))) {
+          throw new Error('Una cita ya no coincide con el documento archivado.');
+        }
+      } else if (source.range) {
+        throw new Error('Una cita tiene un rango sin documento.');
+      }
+    });
+    documents = [];
+    sourceList.replaceChildren();
+    draft.value = project.draft.text;
+    project.documents.forEach(function (item) {
+      var doc = {
+        id: item.id, title: item.title, pages: item.pages.slice(), text: item.pages.join('\f'),
+        origin: Object.hasOwn(ORIGINS, item.origin) ? item.origin : 'ejemplo',
+        url: safeUrl(item.url), captured: item.consultedAt || '', file: item.file || '',
+        date: item.date || '', estimated: item.estimated === true,
+        summary: typeof item.summary === 'string' ? item.summary : firstParagraphs(item.pages.join('\n')),
+        summarySource: item.summarySource === 'agente' ? 'agente' : 'local'
+      };
+      documents.push(doc);
+      renderDocument(doc);
+    });
+    project.draft.sources.forEach(function (source) {
+      addSource({
+        savedId: source.id, title: source.title, page: source.page, excerpt: source.excerpt,
+        origin: source.origin, url: source.url, captured: source.consultedAt,
+        date: source.date, fact: source.fact, file: source.file,
+        range: source.range,
+        after: source.documentID ? document.getElementById(source.documentID) : null
+      });
+    });
+    notifyDraftChange();
+  }
+
   window.drafty = {
+    getProject: projectSnapshot,
+    restoreProject: restoreProject,
     getDraft: function () {
       return { text: draft.value, sources: readSources() };
     },
@@ -3296,6 +3428,155 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     render();
   });
   printButton.addEventListener('click', function () { window.print(); });
+
+  var editorialStatus = document.getElementById('pres-editorial-status');
+  var review = document.getElementById('pres-plan-review');
+  var preview = document.getElementById('pres-editorial-preview');
+  var download = document.getElementById('pres-editorial-download');
+  var approvedPlan = null;
+  var reviewedSnapshot = null;
+  var pdfURL = null;
+
+  function editorInput() {
+    return { project: window.drafty.getProject(state.title || currentCase.title), format: state.format };
+  }
+
+  async function editorialFetch(route, input) {
+    if (location.protocol === 'file:') {
+      throw new Error('Abre la versión servida por el motor local para maquetar o pedir un plan.');
+    }
+    var response = await fetch(route, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input)
+    });
+    if (!response.ok) {
+      var problem = await response.json();
+      throw new Error(problem.error || 'El motor editorial no respondió.');
+    }
+    return response;
+  }
+
+  function editorialAction(buttonID, action) {
+    document.getElementById(buttonID).addEventListener('click', async function (event) {
+      var button = event.currentTarget;
+      button.disabled = true;
+      try { await action(); }
+      catch (error) { editorialStatus.textContent = error.message || 'No se completó la acción.'; }
+      finally { button.disabled = false; }
+    });
+  }
+
+  editorialAction('pres-save-project', function () {
+    var link = document.createElement('a');
+    var payload = new Blob([JSON.stringify(editorInput().project, null, 2)], { type: 'application/json' });
+    link.href = URL.createObjectURL(payload);
+    link.download = 'proyecto.drafty.json';
+    link.click();
+    setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
+    editorialStatus.textContent = 'Proyecto guardado en un archivo JSON.';
+  });
+
+  document.getElementById('pres-open-project').addEventListener('change', async function (event) {
+    var file = event.currentTarget.files[0];
+    event.currentTarget.value = '';
+    if (!file) { return; }
+    try {
+      var project = JSON.parse(await file.text());
+      window.drafty.restoreProject(project);
+      state.title = project.title;
+      titleInput.value = state.title;
+      approvedPlan = null;
+      reviewedSnapshot = null;
+      review.hidden = true;
+      render();
+      editorialStatus.textContent = 'Proyecto abierto.';
+    } catch (error) {
+      editorialStatus.textContent = error.message || 'No se pudo abrir el proyecto.';
+    }
+  });
+
+  function showEditorialProposal(proposal, snapshot) {
+    review.replaceChildren();
+    if (proposal.respaldo) {
+      review.hidden = true;
+      editorialStatus.textContent = 'El plan de la IA no pasó la validación. Puedes maquetar con el plan predeterminado.';
+      return;
+    }
+    review.hidden = false;
+    proposal.plan.pages.forEach(function (page) {
+      var row = document.createElement('p');
+      var names = { cover: 'Portada', narrative: 'Narración', timeline: 'Cronología', sources: 'Fuentes' };
+      row.textContent = names[page.kind] + (page.paragraphs ? ' · párrafos ' + page.paragraphs.map(function (index) { return index + 1; }).join(', ') : '') +
+        (page.quote ? ' · cita destacada' : '') + (page.figures?.length ? ' · ' + page.figures.length + ' cifra(s)' : '');
+      review.appendChild(row);
+    });
+    var approve = document.createElement('button');
+    approve.type = 'button';
+    approve.textContent = 'Aprobar plan';
+    approve.addEventListener('click', function () {
+      if (JSON.stringify(editorInput()) !== snapshot) {
+        editorialStatus.textContent = 'Cambió el borrador. Pide un plan para esta versión.';
+        return;
+      }
+      approvedPlan = proposal.plan;
+      reviewedSnapshot = snapshot;
+      approve.disabled = true;
+      editorialStatus.textContent = 'Plan aprobado. Pulsa «Maquetar PDF» para verlo.';
+    });
+    review.appendChild(approve);
+    proposal.propuestas.forEach(function (item) {
+      var text = document.createElement('p');
+      text.textContent = item.clase + ' · ' + item.texto;
+      var accept = document.createElement('button');
+      accept.type = 'button';
+      accept.textContent = 'Aceptar texto';
+      accept.addEventListener('click', function () {
+        var editor = document.getElementById('draft');
+        editor.value += (editor.value ? '\n\n' : '') + item.texto;
+        editor.dispatchEvent(new Event('input'));
+        accept.disabled = true;
+      });
+      review.append(text, accept);
+    });
+    editorialStatus.textContent = 'Revisa el plan y las propuestas antes de aplicarlos.';
+  }
+
+  editorialAction('pres-request-plan', async function () {
+    var input = editorInput();
+    editorialStatus.textContent = 'Enviando el borrador y los extractos al modelo configurado.';
+    var response = await editorialFetch('/proponer-plan', input);
+    showEditorialProposal(await response.json(), JSON.stringify(input));
+  });
+
+  document.getElementById('pres-open-plan').addEventListener('change', async function (event) {
+    var file = event.currentTarget.files[0];
+    event.currentTarget.value = '';
+    if (!file) { return; }
+    try {
+      var input = editorInput();
+      var plan = JSON.parse(await file.text());
+      var response = await editorialFetch('/validar-plan', { ...input, plan: plan });
+      showEditorialProposal(await response.json(), JSON.stringify(input));
+    } catch (error) {
+      editorialStatus.textContent = error.message || 'El plan no es válido.';
+    }
+  });
+
+  editorialAction('pres-typeset', async function () {
+    var input = editorInput();
+    if (reviewedSnapshot === JSON.stringify(input)) { input.plan = approvedPlan; }
+    editorialStatus.textContent = 'Maquetando el PDF…';
+    var response = await editorialFetch('/pdf', input);
+    var nextURL = URL.createObjectURL(await response.blob());
+    if (pdfURL) { URL.revokeObjectURL(pdfURL); }
+    pdfURL = nextURL;
+    preview.src = pdfURL;
+    download.href = pdfURL;
+    preview.hidden = false;
+    download.hidden = false;
+    editorialStatus.textContent = 'PDF listo.';
+  });
 
   document.addEventListener('drafty:draftchange', render);
   render();

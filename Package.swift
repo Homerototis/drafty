@@ -6,10 +6,12 @@ import PackageDescription
 
 var products: [Product] = [
     .library(name: "DraftyCore", targets: ["DraftyCore"]),
+    .executable(name: "DraftyEditorial", targets: ["DraftyEditorial"]),
 ]
 
 var targets: [Target] = [
     .target(name: "DraftyCore"),
+    .executableTarget(name: "DraftyEditorial", dependencies: ["DraftyCore"], resources: [.copy("Documento.typ")]),
     .testTarget(name: "DraftyCoreTests", dependencies: ["DraftyCore"]),
 ]
 

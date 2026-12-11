@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "title": "Respuesta a un requerimiento",
+  "draft": {
+    "text": "# Hechos\n\nConsta la entrega 📝 en el acuse. [[acuse-1]]\n\n> La autoridad recibió la respuesta.\n\n- Se acompaña el acuse.\n- Se solicita su revisión.",
+    "sources": [
+      {"id":"acuse-1","title":"Acuse ficticio","page":1,"excerpt":"Se recibieron 60 unidades.","origin":"ejemplo","consultedAt":"2026-12-11","documentID":"doc-acuse","range":{"start":0,"end":26}}
+    ]
+  },
+  "documents": [
+    {"id":"doc-acuse","title":"Acuse ficticio","pages":["Se recibieron 60 unidades."],"origin":"ejemplo","consultedAt":"2026-12-11","date":"2026-05-09","fact":"Se presenta la respuesta."}
+  ]
+}

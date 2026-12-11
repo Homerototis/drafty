@@ -67,6 +67,31 @@ Cuatro modelos de código trabajan en el proyecto, cada uno en su rama y en sus 
 
 El reparto, el contrato, el flujo de ramas y el registro de entregas están en [`AGENTS.md`](AGENTS.md), que es el documento central de coordinación. `CLAUDE.md` y `GEMINI.md` solo remiten a él.
 
+## Motor editorial local
+
+Con Swift y Typst 0.15 en el PATH, ejecuta:
+
+```bash
+swift build
+node servidor/editorial.js
+```
+
+Abre <http://127.0.0.1:8788> y despliega **Proyecto y motor editorial**. Puedes guardar o abrir un proyecto JSON y pulsar **Maquetar PDF** para ver el resultado con el plan validado. El plan predeterminado funciona localmente. **Pedir plan a la IA** usa la configuración de Anthropic en el servidor existente y envía el texto y los extractos para proponer una composición. Los cambios de texto se aceptan uno por uno.
+
+Desde terminal, un ejemplo con datos ficticios:
+
+```bash
+swift run DraftyEditorial pdf pruebas/fixtures/proyecto-editorial.json pruebas/fixtures/plan-editorial.json /tmp/drafty-demo.pdf
+```
+
+Para conectar un cliente MCP por stdio, configura el comando `node` con estos argumentos:
+
+```text
+servidor/editorial-mcp.js pruebas/fixtures/proyecto-editorial.json /ruta/a/propuesta.json
+```
+
+El cliente lee solo ese proyecto y puede guardar un plan válido en el archivo de propuesta indicado. Abre ese archivo desde **Abrir plan**, revísalo y apruébalo para maquetar. Oficio usa por ahora 612 × 1008 pt, la medida Legal estadounidense.
+
 ## Licencia
 
 [MIT](LICENSE).

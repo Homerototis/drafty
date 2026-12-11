@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "format": "carta",
+  "pages": [
+    {"kind":"cover"},
+    {"kind":"narrative","paragraphs":[0,1,2,3],
+      "quote":{"paragraph":1,"range":{"start":0,"end":20},"accent":{"start":10,"end":17}},
+      "figures":[{"sourceID":"acuse-1","range":{"start":14,"end":16}}]
+    },
+    {"kind":"timeline"},
+    {"kind":"sources"}
+  ]
+}
