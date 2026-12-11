@@ -1733,6 +1733,14 @@
   .sheet .is-agent-stats button.cifra-fuente { margin-left: 0; }
   .style-casa .is-agent-stats button.cifra-fuente { margin-left: auto; }
 
+  /* Glosa automática de referencias y notas pendientes del borrador. */
+  .sheet .glosa-ref-tipo { display: block; font-weight: 700; font-size: 0.86em; letter-spacing: 0.08em; text-transform: uppercase; }
+  .sheet .glosa-ref-texto { display: block; }
+  .sheet .glosa-ref-texto + .glosa-ref-texto { margin-top: 2px; }
+  .sheet mark.pendiente { padding: 0 2px; border-radius: 2px; background: #fff1c2; color: #5b4300; }
+  .style-accesible .glosa-ref-tipo { letter-spacing: inherit; text-transform: none; }
+  @media print { .sheet mark.pendiente { print-color-adjust: exact; -webkit-print-color-adjust: exact; } }
+
   /* Rubro del escrito: juicio, partes y juzgado al que se dirige. */
   .custom-grid label.header-wide { grid-column: 1 / -1; }
   .custom-grid input[type=text] { width: 100%; }
@@ -2925,6 +2933,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     header: { court: '', proceeding: '', actor: '', defendant: '', file: '' } };
   Object.keys(currentCase.header || {}).forEach(function (key) { state.header[key] = currentCase.header[key]; });
   var cuadroCount = 0;
+  var draftParagraphs = [];
 
   var doc = document.getElementById('pres-document');
   var styleSelect = document.getElementById('pres-style');
@@ -2995,6 +3004,27 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
       return segments;
     }
 
+    // Referencias que el propio párrafo menciona: artículos de una ley, cláusulas
+    // y anexos del contrato, y criterios. Se copian tal cual, para la glosa.
+    function findRefs(text) {
+      var plain = text.replace(/\[\[[a-z0-9-]+\]\]/g, ' ').replace(/\*\*/g, '');
+      var found = [];
+      var seen = {};
+      function collect(kind, pattern) {
+        var match;
+        while ((match = pattern.exec(plain)) !== null) {
+          var ref = match[0].replace(/\s+/g, ' ').replace(/[,\s]+$/, '').replace(/(?:\s+(?:de|del|la|los|las|el|y|sobre))+$/, '');
+          var key = ref.toLowerCase();
+          if (!seen[key] && found.length < 6) { seen[key] = true; found.push({ kind: kind, text: ref }); }
+        }
+      }
+      collect('Fundamento', /art[íi]culos?\s+\d[^.;()]{0,90}?\b(?:del|de la|de los)\s+(?:C[oó]digo|Ley|Constituci[oó]n)(?:\s+(?:de|del|la|los|las|el|y|sobre|[A-ZÁÉÍÓÚÑ][A-Za-zÁÉÍÓÚÑáéíóúñ]*))*/g);
+      collect('Criterio', /jurisprudencia\s+[^()]{3,34}\(\d+a\.\)/g);
+      collect('Contrato', /cl[áa]usulas?\s+\d+(?:\s*(?:,|y)\s*\d+)*/gi);
+      collect('Contrato', /Anexo\s+[A-Z]\b/g);
+      return found;
+    }
+
     // El borrador admite un subconjunto de Markdown: títulos con #, listas con
     // «- » o «1. », cajas con «> », y **negritas** y *cursivas* dentro del texto.
     var paragraphs = splitParagraphs(draft.text).map(function (raw) {
@@ -3035,7 +3065,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
         };
       }
       var isBox = /^>[ \t]?/.test(raw);
-      return { type: 'paragraph', isBox: isBox, segments: scan(isBox ? raw.replace(/^>[ \t]?/, '') : raw, cited), cited: cited };
+      return { type: 'paragraph', isBox: isBox, segments: scan(isBox ? raw.replace(/^>[ \t]?/, '') : raw, cited), cited: cited, refs: findRefs(raw), raw: raw };
     });
     return { paragraphs: paragraphs, notes: notes };
   }
@@ -3071,6 +3101,27 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
         facts.push({ date: doc.date, fact: doc.title, id: doc.id, label: doc.pages + (doc.pages === 1 ? ' página' : ' páginas') });
       }
     });
+    // Hechos fechados que narra el propio borrador: la primera fecha completa
+    // de cada párrafo, con la oración en la que aparece.
+    var known = {};
+    facts.forEach(function (fact) { known[fact.date] = true; });
+    var ordinal = 0;
+    draftParagraphs.forEach(function (paragraph) {
+      if (paragraph.type === 'heading') { return; }
+      ordinal += 1;
+      if (paragraph.type !== 'paragraph' || paragraph.isBox || facts.length >= 9) { return; }
+      var plain = paragraph.raw.replace(/\[\[[a-z0-9-]+\]\]/g, '').replace(/\*\*/g, '');
+      var match = /\b(\d{1,2}) de (enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre) de (\d{4})\b/i.exec(plain);
+      if (!match) { return; }
+      var date = Number(match[1]) + ' de ' + match[2].toLowerCase() + ' de ' + match[3];
+      if (known[date]) { return; }
+      known[date] = true;
+      var start = plain.lastIndexOf('. ', match.index) + 1;
+      var end = plain.indexOf('. ', match.index);
+      var sentence = plain.slice(start, end === -1 ? plain.length : end + 1).trim();
+      if (sentence.length > 150) { sentence = sentence.slice(0, 150).replace(/\s+\S*$/, '') + '…'; }
+      facts.push({ date: date, fact: sentence, id: '', label: 'Narrado en el párrafo ' + ordinal });
+    });
     var allSortable = facts.every(function (fact) { return sortableDate(fact.date) !== null; });
     if (allSortable) { facts.sort(function (a, b) { return sortableDate(a.date) - sortableDate(b.date); }); }
     return facts;
@@ -3094,7 +3145,9 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     var left = 70;
     var right = width - 70;
     var days = facts.map(function (fact) { return dayNumber(fact.date); });
-    var byDate = facts.length > 1 && days.every(function (d) { return d !== null; }) && days[days.length - 1] > days[0];
+    // Con muchos hechos, los puntos se reparten por igual para que los rótulos quepan.
+    var crowded = facts.length > 4;
+    var byDate = !crowded && facts.length > 1 && days.every(function (d) { return d !== null; }) && days[days.length - 1] > days[0];
     var svg = node('svg', { viewBox: '0 0 ' + width + ' 150', 'class': 'linea-tiempo', role: 'img' });
     svg.setAttribute('aria-label', 'Línea de tiempo: ' + facts.map(function (fact) { return fact.date + ', ' + fact.fact; }).join('; '));
     svg.appendChild(node('line', { x1: left, y1: 70, x2: right, y2: 70, 'class': 'lt-eje' }));
@@ -3107,8 +3160,10 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
       svg.appendChild(node('line', { x1: x, y1: up ? 44 : 70, x2: x, y2: up ? 70 : 96, 'class': 'lt-marca' }));
       svg.appendChild(node('circle', { cx: x, cy: 70, r: 9, 'class': 'lt-punto lt-punto-' + (index % 4) }));
       svg.appendChild(node('text', { x: labelX, y: up ? 22 : 118, 'text-anchor': anchor, 'class': 'lt-fecha' }, fact.date));
-      var label = fact.fact.length > 44 ? fact.fact.slice(0, 43).replace(/\s+\S*$/, '') + '…' : fact.fact;
-      svg.appendChild(node('text', { x: labelX, y: up ? 38 : 134, 'text-anchor': anchor, 'class': 'lt-hecho' }, label));
+      if (!crowded) {
+        var label = fact.fact.length > 44 ? fact.fact.slice(0, 43).replace(/\s+\S*$/, '') + '…' : fact.fact;
+        svg.appendChild(node('text', { x: labelX, y: up ? 38 : 134, 'text-anchor': anchor, 'class': 'lt-hecho' }, label));
+      }
     });
     return svg;
   }
@@ -3134,7 +3189,11 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
       var row = body.insertRow();
       row.insertCell().textContent = fact.date;
       row.insertCell().textContent = fact.fact;
-      row.insertCell().appendChild(sourceButton({ id: fact.id }, 'source-link', fact.label));
+      if (fact.id) {
+        row.insertCell().appendChild(sourceButton({ id: fact.id }, 'source-link', fact.label));
+      } else {
+        row.insertCell().textContent = fact.label;
+      }
     });
     figure.appendChild(table);
     figure.appendChild(el('p', 'cuadro-source', 'Fuente: documentos citados en este escrito.'));
@@ -3148,12 +3207,19 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
 
   // **negritas** y *cursivas*; lo demás queda como texto literal.
   function appendInline(parent, text) {
-    var pattern = /\*\*([^*\n]+)\*\*|\*([^*\s][^*\n]*)\*/g;
+    var pattern = /\*\*([^*\n]+)\*\*|\*([^*\s][^*\n]*)\*|\[([^\[\]\n]{1,240})\]/g;
     var last = 0;
     var match;
     while ((match = pattern.exec(text)) !== null) {
       if (match.index > last) { parent.appendChild(document.createTextNode(text.slice(last, match.index))); }
-      parent.appendChild(el(match[1] !== undefined ? 'strong' : 'em', '', match[1] !== undefined ? match[1] : match[2]));
+      if (match[3] !== undefined) {
+        // Nota de trabajo entre corchetes: algo por precisar antes de presentar.
+        var pending = el('mark', 'pendiente', '[' + match[3] + ']');
+        pending.title = 'Pendiente por precisar';
+        parent.appendChild(pending);
+      } else {
+        parent.appendChild(el(match[1] !== undefined ? 'strong' : 'em', '', match[1] !== undefined ? match[1] : match[2]));
+      }
       last = pattern.lastIndex;
     }
     if (last < text.length) { parent.appendChild(document.createTextNode(text.slice(last))); }
@@ -3235,14 +3301,24 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
         row.appendChild(p);
       }
     }
-    if (paragraph.cited.length) {
+    var refs = paragraph.refs || [];
+    if (paragraph.cited.length || refs.length) {
       var aside = el('aside', 'row-glosas');
-      aside.setAttribute('aria-label', 'Fuentes de este párrafo');
+      aside.setAttribute('aria-label', 'Fuentes y referencias de este párrafo');
       paragraph.cited.forEach(function (number) {
         var source = notes[number - 1].source;
         var glosa = el('p', 'glosa');
         glosa.appendChild(sourceButton(source, 'source-link', number + '. ' + sourceLabel(source)));
         glosa.appendChild(el('span', 'glosa-excerpt', '«' + shorten(source.excerpt) + '»'));
+        aside.appendChild(glosa);
+      });
+      // Glosa automática: lo que el párrafo invoca, agrupado por tipo.
+      ['Fundamento', 'Criterio', 'Contrato'].forEach(function (kind) {
+        var ofKind = refs.filter(function (ref) { return ref.kind === kind; });
+        if (!ofKind.length) { return; }
+        var glosa = el('p', 'glosa glosa-ref');
+        glosa.appendChild(el('span', 'glosa-ref-tipo', kind));
+        ofKind.forEach(function (ref) { glosa.appendChild(el('span', 'glosa-ref-texto', ref.text)); });
         aside.appendChild(glosa);
       });
       row.appendChild(aside);
@@ -3550,6 +3626,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     var draft = window.drafty.getDraft();
     var view = interpret(draft);
     var count = view.paragraphs.length;
+    draftParagraphs = view.paragraphs;
     var hasFacts = chronologyFacts(draft.sources).length > 0;
 
     if (state.chronologyAfter !== null && count > 0 && state.chronologyAfter > count - 1) {
@@ -3608,6 +3685,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     }
 
     var rawParagraphs = splitParagraphs(draft.text);
+    draftParagraphs = view.paragraphs;
     cuadroCount = 0;
     var body = el('div', 'doc-body');
     doc.appendChild(body);

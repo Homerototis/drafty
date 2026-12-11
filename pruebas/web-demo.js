@@ -453,6 +453,23 @@ const server = http.createServer((req, res) => {
   await libre.keyboard.type('## Derecho');
   ok('libre: los títulos del escrito forman el índice, también los escritos en mayúsculas', (await libre.$$eval('.doc-index-label', n => n.map(x => x.textContent))).join(' | ') === 'Resumen | HECHOS | Derecho', await libre.$$eval('.doc-index-label', n => n.map(x => x.textContent)));
   ok('libre: no se antepone un rótulo de sección ajeno', await libre.evaluate(() => !document.querySelector('#pres-document .lamina > h4, #pres-document .doc-body > h4')));
+  // Glosas automáticas, pendientes y cronología sacadas del propio escrito
+  await libre.$eval('#draft', e => { e.focus(); e.select(); });
+  await libre.keyboard.type('## Hechos');
+  await libre.keyboard.press('Enter'); await libre.keyboard.press('Enter');
+  await libre.keyboard.type('**Primero. **El 2 de mayo de 2024 se firmó el contrato. La cláusula 11 permite terminarlo con aviso (Anexo B).');
+  await libre.keyboard.press('Enter'); await libre.keyboard.press('Enter');
+  await libre.keyboard.type('Procede la vía oral porque el artículo 1390 Bis del Código de Comercio la prevé, y el daño se estima en [•] conforme a la jurisprudencia 1a./J. 123/2025 (11a.).');
+  await libre.keyboard.press('Enter'); await libre.keyboard.press('Enter');
+  await libre.keyboard.type('El 15 de octubre de 2026 se pidió de nuevo el pago.');
+  ok('glosa automática: artículos, criterios, cláusulas y anexos que cita cada párrafo', JSON.stringify(await libre.$$eval('#pres-document .glosa-ref', n => n.map(x => [...x.children].map(c => c.textContent).join('/')))) === JSON.stringify(['Contrato/cláusula 11/Anexo B', 'Fundamento/artículo 1390 Bis del Código de Comercio', 'Criterio/jurisprudencia 1a./J. 123/2025 (11a.)']), await libre.$$eval('#pres-document .glosa-ref', n => n.map(x => [...x.children].map(c => c.textContent).join('/'))));
+  ok('pendientes: las notas entre corchetes se resaltan', (await libre.$$eval('#pres-document mark.pendiente', n => n.map(x => x.textContent))).join() === '[•]');
+  await libre.click('#pres-chrono-toggle');
+  ok('cronología: se arma con las fechas que narra el escrito', (await libre.$$eval('#pres-chronology tbody tr', r => r.map(x => x.cells[0].textContent + '|' + x.cells[2].textContent))).join(' / ') === '2 de mayo de 2024|Narrado en el párrafo 1 / 15 de octubre de 2026|Narrado en el párrafo 3');
+  await libre.click('#pres-chrono-toggle');
+  await libre.$eval('#draft', e => { e.focus(); e.select(); });
+  await libre.keyboard.press('Backspace');
+
   // PDF desde la computadora: se adjunta, se cuentan sus páginas y se cita pegando el pasaje
   const pdfPath = path.join(OUT, 'adjunto.pdf');
   await page.pdf({ path: pdfPath, format: 'A4' });

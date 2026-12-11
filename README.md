@@ -69,13 +69,14 @@ La app para Mac queda como respaldo y no forma parte del recorrido. Compila y ab
   - Tres formatos de página: Carta, Oficio y Presentación 16:9.
   - Índice automático, cita destacada, cifras grandes, espacio para imágenes y un cuadro de cronología con línea de tiempo.
   - Encabezado del escrito: juzgado al que se dirige, juicio, expediente y partes.
+  - Glosas automáticas con los artículos, criterios y cláusulas que cada párrafo invoca; cronología armada con las fechas que narra el escrito; y notas pendientes resaltadas.
   - Una sección «Pruebas» que lista todas las fuentes al final, con los párrafos que las citan; se edita quitando las que no se ofrecen.
   - Documentos PDF: se adjuntan, se abren en el lector y se citan indicando el pasaje y la página.
   - El borrador admite algo de Markdown.
 - **Inteligencia artificial:** un servidor local opcional conecta con un modelo. Lee cada documento y devuelve su resumen y su fecha. Como director editorial, propone un plan de maquetación que el usuario revisa antes de aplicar: estilo, formato, una cita destacada, cifras tomadas de las fuentes y, si el escrito compara cantidades, una gráfica de barras. Sin servidor, la página avisa y todo lo demás funciona.
 - **App para Mac:** editor con cita en el cursor, vista de demanda con cinco estilos, glosas, cronología y exportación a PDF. Compila y abre en macOS. Trabaja con las tres fuentes del caso de ejemplo y todavía no tiene las novedades de la versión web.
 
-Dos pruebas automáticas acompañan al código: las del núcleo (`swift test`, 19 pruebas) y la que recorre la versión web en un navegador sin ventana (163 comprobaciones). Esta última necesita Node y Playwright:
+Dos pruebas automáticas acompañan al código: las del núcleo (`swift test`, 19 pruebas) y la que recorre la versión web en un navegador sin ventana (166 comprobaciones). Esta última necesita Node y Playwright:
 
 ```bash
 node pruebas/web-demo.js
