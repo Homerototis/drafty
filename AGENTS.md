@@ -45,7 +45,7 @@ Homero decide el alcance, arranca las sesiones de Codex, Muse y Gemini, y pasa l
 - Toda la interfaz está en español. Los datos del caso son ficticios.
 - Cada agente crea y edita archivos solo en sus carpetas. Swift Package Manager recoge los archivos nuevos por sí solo, así que no hay archivo de proyecto que choque al integrar.
 - Un cambio fuera de tus carpetas, o un cambio de interfaz, se propone al integrador antes de escribirlo.
-- Antes de entregar, `swift build` y `swift test` terminan sin errores en tu copia.
+- Antes de entregar, `swift build` y `swift test` terminan sin errores en tu copia. Fuera de macOS, `swift build` solo compila el núcleo y no dice nada de la interfaz: si trabajas en Linux, dilo en la entrega, y la interfaz no se da por buena hasta que alguien la compile en la Mac.
 
 ## Memoria
 
@@ -337,7 +337,7 @@ Se recorre en la app para Mac. La versión web pasa los pasos 1 a 4, con la impr
 | Versión web | Completa: citar en el cursor, notas enlazadas, cronología, estilos, propuesta de IA con salida manual e impresión a PDF. Pasa `pruebas/web-demo.js`. Falta probar «Sugerir presentación» contra el endpoint real. |
 | Repositorio remoto | https://github.com/Homerototis/drafty |
 | Minuto 0 | 11 de diciembre, 18:46 UTC. El minuto 115 cae a las 20:41 UTC y el 180 a las 21:46 UTC. |
-| Editor | Versión mínima en el esqueleto. Pendiente de implementar. |
+| Editor | Entregado por Codex e integrado en `main` (`84597a6`). Revisado por lectura; nadie lo ha compilado todavía en una Mac. |
 | Presentación | Versión mínima en el esqueleto. Pendiente de implementar. |
 | Endpoint de IA | Asignado al Modelo C. Proveedor y clave pendientes de Homero. |
 | Memoria | Sin medir. Objetivo provisional: menos de 100 MB. |
@@ -353,6 +353,7 @@ El integrador copia aquí cada entrega recibida.
 | `f811c04` | Claude | Esqueleto web: las tres fuentes y la interfaz mínima `window.drafty`. | Abrir `index.html` y ejecutar `drafty.getDraft()` en la consola. | Ninguno. |
 | «Base SwiftUI» | Claude | Núcleo con el contrato en código y sus pruebas. Esqueleto de la app con las tres columnas. | `swift test` y `swift run Drafty`. | Ninguno. Homero la compiló y abrió en su Mac. |
 | «Versión web completa» | Claude | La demo entera en `index.html`: citar, volver al fragmento, cronología, estilos, propuesta de IA e impresión. | `node pruebas/web-demo.js`, o abrir `index.html` y seguir la prueba final. | La propuesta de IA solo se ha probado contra un endpoint simulado. |
+| `84597a6` | Codex | Editor sobre `NSTextView`: cita en el cursor con `DraftyStore.cite`, foco de vuelta al borrador, deshacer, y panel de fuentes con «Citar aquí» y resaltado al abrir. | `swift run Drafty` en macOS: escribir con acentos y emoji, citar el acuse en distintos puntos y abrir su nota. | Escrito en Linux, sin compilar la interfaz. Pendiente de confirmación en la Mac. |
 
 ## Cambios de contrato
 
