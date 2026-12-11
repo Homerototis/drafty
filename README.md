@@ -32,10 +32,31 @@ También se puede abrir `Package.swift` con Xcode y ejecutar el esquema `Drafty`
 
 ## Recorrido de la demo
 
-1. Escribe una frase en medio del borrador e inserta la cita del acuse al final de esa frase.
-2. Abre la nota en la vista de demanda y comprueba que enfoca el pasaje «Recibido el 9 de mayo».
-3. Inserta la cronología y abre el acuse desde su fila.
-4. Exporta a PDF y comprueba que aparecen el argumento, las notas con página y la cronología.
+La demo se hace en la versión web, abierta desde el disco. No necesita red. La dirección es siempre la misma:
+
+```text
+index.html?caso=cna
+```
+
+Carga el caso de un club ficticio que responde un requerimiento de información, con el borrador escrito y sin fuentes.
+
+1. **Añadir el documento.** «Añadir documento», origen «Mi computadora», archivo `ejemplos/requerimiento-simulado.docx`, «Procesar documento». La tarjeta muestra sus páginas, su fecha y un resumen.
+2. **Citar.** Coloca el cursor al final del párrafo PRIMERO del borrador. En la tarjeta, «Abrir y citar»; selecciona un pasaje en el lector y pulsa «Citar selección». La cita cae en el cursor y la vista de la derecha se actualiza sola.
+3. **Volver al pasaje.** En la vista, pulsa el número de la nota o su glosa: el panel de fuentes va al pasaje citado y lo resalta.
+4. **Cronología.** «Insertar cronología» añade el cuadro con su línea de tiempo.
+5. **Estilo y formato.** Cambia el estilo («De la casa», «Lectura accesible», «Mi estilo») y el formato («Carta», «Oficio», «Presentación 16:9»). El contenido se reparte en páginas.
+6. **Director editorial.** Solo con el servidor de IA en marcha: «Sugerir infografía», revisar el plan y «Aplicar».
+7. **PDF.** «Guardar como PDF».
+
+Para ver la gráfica de barras hay un segundo caso, `index.html?caso=adeudo`, con cantidades inventadas. También necesita el servidor de IA.
+
+La app para Mac queda como respaldo y no forma parte del recorrido. Compila y abre con `swift run Drafty`, trabaja con el caso del oficio y el acuse, y en ella hay que pulsar «Maquetar» después de citar para que la demanda se actualice.
+
+### Lo que la demo no afirma
+
+- **Justificado completo en la app para Mac.** El selector existe, pero SwiftUI no justifica el texto.
+- **Consumo de memoria.** Ser ligera es una meta de la app, pero la cifra no se ha medido.
+- **Paginación de imprenta.** Las páginas las reparte el navegador bloque a bloque; un bloque más alto que una página la alarga.
 
 ## Estado
 
@@ -55,7 +76,7 @@ Dos pruebas automáticas acompañan al código: las del núcleo (`swift test`, 1
 node pruebas/web-demo.js
 ```
 
-Lo que no está probado: el servidor con una credencial real, y el recorrido manual completo en la app para Mac.
+Lo que no está probado: la ruta que resume documentos con una credencial real, y el recorrido manual completo en la app para Mac. El director editorial sí respondió con una credencial real durante la preparación.
 
 ### Servidor de IA
 

@@ -19,18 +19,16 @@ Este archivo es la única fuente de verdad sobre el reparto, el contrato, el flu
 
 ## Situación actual
 
-Actualizado por el integrador a las 21:42 UTC. Si tu copia de este documento no trae esta sección con esta hora, está atrasada: ejecuta `git fetch origin` y `git merge origin/main` antes de seguir.
+Actualizado por el integrador a las 22:15 UTC (16:15 en México).
 
-- **Integrado en `main`:** el editor de Codex, la presentación de Muse y el servidor de Gemini. La app compila y abre en macOS.
-- **Foco de la última hora: la versión web**, que es la que Homero está probando en vivo. Tres trabajos en paralelo, cada uno en su parte de `index.html` o fuera de él:
-  - **Codex · diseño de la versión web. Entregado e integrado.** Rama `drafty/web-diseno`. Solo edita el interior del bloque `ESTILOS` de `index.html`. Tres metas: la interfaz con el sistema de diseño Carbon, escrito a mano con sus tokens (sin CDN, sin paquetes y sin descargar tipografías); los cinco estilos de documento como sistemas de rejilla cerrados; y la vista previa como una página carta. Detalle en «Encargos». Publica antes de las 21:30 UTC.
-  - **Gemini · agente de documentos. Entregado e integrado.** Rama `drafty/apoyo`. Añade a `servidor/sugerir.js` la ruta `POST /procesar`, descrita en «Propuesta de IA». Publica antes de las 21:25 UTC.
-  - **Integrador · carga de documentos.** Marcado y scripts de `index.html`: se sube el documento completo, se calcula cuántas páginas tiene y su fecha, se muestra un resumen y se cita seleccionando el pasaje en un lector.
-- **Decisión sobre el justificado:** queda fuera de la demo; alineación a la izquierda.
-- **Nombre del botón de IA:** «Sugerir infografía», no «Sugerir presentación». La ruta y el contrato no cambian.
-- **Caso de la demo:** un club ficticio de la segunda división responde un requerimiento de información dentro de la investigación IO-001-2026 de la Comisión Nacional Antimonopolio. La versión web abre con ese borrador y sin fuentes; los documentos se añaden en vivo desde internet, desde la computadora (`ejemplos/requerimiento-simulado.docx`) y desde Google Drive. El caso del oficio y el acuse sigue disponible con `?caso=ejemplo`, y es el que usa la app para Mac.
-- **Sin comprobar:** el endpoint con una credencial real y el recorrido manual en la app.
-- **Plazo:** corte a las 22:30 UTC (16:30 en México). De ahí a las 23:00 UTC se graba el video y se sube todo.
+- **`main` está congelada en la versión de la demo.** No se integra ninguna rama más. Solo entran correcciones que el ensayo exija.
+- **Recorrido de la demo: la versión web, y solo ella.** La dirección fijada es `index.html?caso=cna`, abierta desde el disco, con el documento `ejemplos/requerimiento-simulado.docx` cargado desde la computadora. Los pasos están en el `README.md`. No se usa Google Drive ni internet en vivo.
+- **La app para Mac es respaldo**, no segundo recorrido. Compila y abre, pero trabaja con el caso de ejemplo y no tiene las novedades de la versión web.
+- **IA:** el director editorial (`POST /plan`) respondió con una credencial real en la prueba de Homero. El resumen de documentos (`POST /procesar`) no se ha confirmado con credencial real. Si la IA falla en el ensayo, se corta del guion y queda la vía manual; no se depura a última hora.
+- **No se afirma en la demo:** el justificado completo de la app para Mac, que no funciona en SwiftUI, ni la cifra de memoria, que no se ha medido.
+- **Ramas publicadas y no integradas**, sin revisar ni probar por el integrador: `drafty/motor-editorial` y `drafty/apoyo` (motor de composición con Typst y servidor MCP) y `drafty/presentacion` (director editorial, formatos y gráficas en la app para Mac). Quedan para después de la entrega.
+- **Plazo:** corte a las 22:30 UTC (16:30). El video y el repositorio se entregan antes de las 23:00 UTC (17:00).
+- **Asuntos reales:** si el video usa un asunto de un cliente, se carga en vivo. Nada de ese asunto entra en el repositorio.
 
 ## Reparto
 
@@ -529,9 +527,9 @@ El revisor por visión, un segundo pase del modelo sobre las páginas ya dibujad
 | Editor | Entregado por Codex e integrado en `main` (`84597a6`). Compila en macOS junto con la presentación, según el informe de Gemini. Falta el recorrido manual de citar con el cursor. |
 | Presentación | Entregada por Muse e integrada en `main` (`6559647`). Gemini la compiló y abrió en macOS. El justificado completo no funciona en SwiftUI y queda fuera de la demo. |
 | Endpoint de IA | `POST /sugerir`, `POST /procesar` y `POST /plan`. Probados con la página contra un modelo simulado. Falta probarlos con una credencial real. |
-| Memoria | Sin medir. Objetivo provisional: menos de 100 MB. |
+| Memoria | Sin medir. El objetivo provisional de 100 MB no se afirma en la demo. |
 | Licencia | MIT. |
-| Demo integrada | Pendiente de implementar y ensayar. |
+| Demo integrada | Integrada en la versión web y cubierta por `pruebas/web-demo.js`. Recorrido fijado en `index.html?caso=cna`. El ensayo cronometrado y el video los hace Homero. |
 
 ## Registro de entregas
 
