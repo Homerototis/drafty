@@ -437,6 +437,26 @@ const server = http.createServer((req, res) => {
   await libre.keyboard.type('## Derecho');
   ok('libre: los títulos del escrito forman el índice, también los escritos en mayúsculas', (await libre.$$eval('.doc-index-label', n => n.map(x => x.textContent))).join(' | ') === 'Resumen | HECHOS | Derecho', await libre.$$eval('.doc-index-label', n => n.map(x => x.textContent)));
   ok('libre: no se antepone un rótulo de sección ajeno', await libre.evaluate(() => !document.querySelector('#pres-document .lamina > h4, #pres-document .doc-body > h4')));
+  // PDF desde la computadora: se adjunta, se cuentan sus páginas y se cita pegando el pasaje
+  const pdfPath = path.join(OUT, 'adjunto.pdf');
+  await page.pdf({ path: pdfPath, format: 'A4' });
+  await libre.click('#ed-add summary');
+  await libre.selectOption('#ed-add-origin', 'computadora');
+  await libre.setInputFiles('#ed-add-file', pdfPath);
+  await libre.waitForFunction(() => /PDF leído|No se pudo/.test(document.getElementById('ed-add-status').textContent));
+  ok('PDF: se acepta y se cuentan sus páginas', /PDF leído: \d+ página/.test(await libre.$eval('#ed-add-status', e => e.textContent)) && (await libre.$eval('#ed-add-title', e => e.value)) === 'adjunto', await libre.$eval('#ed-add-status', e => e.textContent));
+  await libre.fill('#ed-add-title', 'Contrato de consultoría');
+  await libre.click('#ed-add-form button[type=submit]');
+  ok('PDF: queda como documento, con su extensión', await libre.evaluate(() => { const d = window.drafty.getDocuments(); const card = document.getElementById(d[0].id); return d.length === 1 && d[0].pages >= 1 && d[0].summarySource === 'pdf' && card.textContent.includes('Documento PDF') && card.textContent.includes('adjunto.pdf'); }));
+  await libre.$eval('#draft', e => { e.focus(); e.setSelectionRange(e.value.length, e.value.length); });
+  await libre.click('.doc-open');
+  ok('PDF: el lector muestra el PDF y pide pasaje y página', await libre.evaluate(() => { const f = document.querySelector('#ed-reader iframe.reader-pdf'); return !!f && f.src.startsWith('blob:') && !!document.getElementById('ed-reader-passage') && document.getElementById('ed-reader-cite').textContent === 'Citar pasaje'; }));
+  await libre.click('#ed-reader-cite');
+  ok('PDF: sin pasaje no cita', (await libre.$eval('#ed-reader-status', e => e.textContent)).includes('Pega primero') && await libre.evaluate(() => window.drafty.getDraft().sources.length === 0));
+  await libre.fill('#ed-reader-passage', 'A - Honorarios: US$ 3,000.00 mensuales.');
+  await libre.fill('#ed-reader-page', '1');
+  await libre.click('#ed-reader-cite');
+  ok('PDF: el pasaje pegado se vuelve fuente y se cita en el cursor', await libre.evaluate(() => { const s = window.drafty.getDraft().sources; return s.length === 1 && s[0].excerpt === 'A - Honorarios: US$ 3,000.00 mensuales.' && s[0].page === 1 && s[0].origin === 'computadora' && document.getElementById('draft').value.endsWith('[[' + s[0].id + ']]') && !document.getElementById('ed-reader').open; }));
   await libre.close();
 
   // 7. Borrador vacío

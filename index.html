@@ -1867,6 +1867,11 @@
 
   /* La hoja crece con su contenido aunque el panel sea una columna flexible. */
   #pres-document { flex: none; }
+  .reader-pdf { display: block; width: 100%; height: 52vh; border: 1px solid var(--line); background: #fff; }
+  .reader-pdf-cita { display: grid; grid-template-columns: 110px 1fr; gap: 12px; margin-top: 12px; font-size: 0.85rem; color: var(--muted); }
+  .reader-pdf-cita label { display: grid; gap: 4px; align-content: start; }
+  .reader-pdf-cita input, .reader-pdf-cita textarea { width: 100%; padding: 6px 8px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; }
+  .reader-pdf-cita textarea { min-height: 76px; resize: vertical; }
   @media print { dialog.reader { display: none !important; } }
 </style>
 <!-- LECTOR:FIN -->
@@ -1927,8 +1932,8 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
           <option value="drive">Google Drive</option>
         </select>
       </label>
-      <label id="ed-add-file-label" hidden>Archivo de mi computadora (Word o texto)
-        <input type="file" id="ed-add-file" accept=".docx,.txt,.md,.csv,text/plain,text/markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+      <label id="ed-add-file-label" hidden>Archivo de mi computadora (PDF, Word o texto)
+        <input type="file" id="ed-add-file" accept=".pdf,.docx,.txt,.md,.csv,application/pdf,text/plain,text/markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
       </label>
       <label id="ed-add-url-label">Enlace al documento original
         <input type="url" id="ed-add-url" placeholder="https://">
@@ -2434,7 +2439,8 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     var facts = document.createElement('p');
     facts.className = 'doc-facts';
     var pagesLabel = doc.pages.length + (doc.pages.length === 1 ? ' página' : ' páginas') + (doc.estimated ? ' (estimado)' : '');
-    [['Extensión', pagesLabel + ' · ' + wordCount(doc.text) + ' palabras'], ['Fecha del documento', doc.date || 'no se encontró']].forEach(function (pair, index) {
+    var factRows = doc.pdfUrl ? [['Extensión', pagesLabel]] : [['Extensión', pagesLabel + ' · ' + wordCount(doc.text) + ' palabras'], ['Fecha del documento', doc.date || 'no se encontró']];
+    factRows.forEach(function (pair, index) {
       if (index) { facts.appendChild(document.createElement('br')); }
       var label = document.createElement('b');
       label.textContent = pair[0] + ': ';
@@ -2447,7 +2453,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     summary.className = 'doc-summary';
     var summaryLabel = document.createElement('span');
     summaryLabel.className = 'doc-summary-label';
-    summaryLabel.textContent = doc.summarySource === 'agente' ? 'Resumen del agente' : (doc.summarySource === 'pendiente' ? 'Procesando con el agente…' : 'Inicio del documento');
+    summaryLabel.textContent = doc.summarySource === 'agente' ? 'Resumen del agente' : (doc.summarySource === 'pendiente' ? 'Procesando con el agente…' : (doc.summarySource === 'pdf' ? 'Documento PDF' : 'Inicio del documento'));
     summary.appendChild(summaryLabel);
     summary.appendChild(document.createTextNode(doc.summary));
     card.appendChild(summary);
@@ -2498,8 +2504,9 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
   function addDocument(data) {
     var title = String(data.title || '').trim();
     var text = String(data.text || '').replace(/\r\n/g, '\n').trim();
-    if (!title || !text) { return ''; }
-    var paged = paginate(text);
+    var pdfUrl = String(data.pdfUrl || '');
+    if (!title || (!text && !pdfUrl)) { return ''; }
+    var paged = pdfUrl ? { pages: new Array(Math.max(1, data.pdfPages || 1)).join('.').split('.'), estimated: !data.pdfCounted } : paginate(text);
     var doc = {
       id: makeId('doc-' + title),
       title: title,
@@ -2511,13 +2518,14 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
       pages: paged.pages,
       estimated: paged.estimated,
       date: detectDate(text),
-      summary: firstParagraphs(text),
-      summarySource: 'local'
+      summary: pdfUrl ? 'El PDF se abre en el lector. El pasaje que se cita se copia de él, con su página.' : firstParagraphs(text),
+      summarySource: pdfUrl ? 'pdf' : 'local',
+      pdfUrl: pdfUrl
     };
     documents.push(doc);
     renderDocument(doc);
     notifyDraftChange();
-    askAgent(doc);
+    if (!pdfUrl) { askAgent(doc); }
     return doc.id;
   }
 
@@ -2536,7 +2544,35 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     document.getElementById('ed-reader-meta').textContent = ORIGINS[doc.origin] + ' · ' + doc.pages.length +
       (doc.pages.length === 1 ? ' página' : ' páginas') + (doc.date ? ' · ' + doc.date : '');
     readerBody.textContent = '';
-    doc.pages.forEach(function (page, index) {
+    document.getElementById('ed-reader-cite').textContent = doc.pdfUrl ? 'Citar pasaje' : 'Citar selección';
+    if (doc.pdfUrl) {
+      var frame = document.createElement('iframe');
+      frame.className = 'reader-pdf';
+      frame.title = doc.title;
+      frame.src = doc.pdfUrl;
+      readerBody.appendChild(frame);
+      var form = document.createElement('div');
+      form.className = 'reader-pdf-cita';
+      var pageLabel = document.createElement('label');
+      pageLabel.textContent = 'Página';
+      var pageInput = document.createElement('input');
+      pageInput.type = 'number';
+      pageInput.id = 'ed-reader-page';
+      pageInput.min = '1';
+      pageInput.max = String(doc.pages.length);
+      pageInput.value = '1';
+      pageLabel.appendChild(pageInput);
+      var passageLabel = document.createElement('label');
+      passageLabel.textContent = 'Pasaje que se cita';
+      var passage = document.createElement('textarea');
+      passage.id = 'ed-reader-passage';
+      passage.placeholder = 'Copia el pasaje del PDF y pégalo aquí.';
+      passageLabel.appendChild(passage);
+      form.appendChild(pageLabel);
+      form.appendChild(passageLabel);
+      readerBody.appendChild(form);
+    }
+    (doc.pdfUrl ? [] : doc.pages).forEach(function (page, index) {
       var section = document.createElement('section');
       section.className = 'reader-page';
       section.setAttribute('data-page', String(index + 1));
@@ -2547,7 +2583,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
       section.appendChild(document.createTextNode(page));
       readerBody.appendChild(section);
     });
-    readerStatus.textContent = 'Selecciona el pasaje que quieres citar.';
+    readerStatus.textContent = doc.pdfUrl ? 'Copia el pasaje del PDF, pégalo abajo e indica su página.' : 'Selecciona el pasaje que quieres citar.';
     lastSelection = null;
     if (window.getSelection()) { window.getSelection().removeAllRanges(); }
     if (typeof reader.showModal === 'function') { reader.showModal(); } else { reader.setAttribute('open', ''); }
@@ -2579,6 +2615,24 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
   });
 
   function citeSelection() {
+    if (openDocument && openDocument.pdfUrl) {
+      // En un PDF el pasaje se pega y la página se indica: el navegador no
+      // deja leer la selección hecha dentro del visor.
+      var passage = document.getElementById('ed-reader-passage').value.replace(/\s*\n\s*/g, ' ').trim();
+      var pageNumber = Math.min(openDocument.pages.length, Math.max(1, parseInt(document.getElementById('ed-reader-page').value, 10) || 1));
+      if (!passage) {
+        readerStatus.textContent = 'Pega primero el pasaje del PDF que quieres citar.';
+        return '';
+      }
+      var pdfDoc = openDocument;
+      var pdfId = addSource({
+        title: pdfDoc.title, excerpt: passage.slice(0, MAX_EXCERPT), page: pageNumber, origin: pdfDoc.origin,
+        url: pdfDoc.url, file: pdfDoc.file, captured: pdfDoc.captured, after: document.getElementById(pdfDoc.id)
+      });
+      closeReader();
+      if (pdfId) { cite(pdfId); }
+      return pdfId;
+    }
     var picked = readSelection() || lastSelection;
     var text = picked ? picked.text : '';
     var page = picked ? picked.page : null;
@@ -2633,8 +2687,25 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     if (!file) { return; }
     var isWord = /\.docx$/i.test(file.name);
     var looksLikeText = /^text\//.test(file.type) || /\.(txt|md|csv)$/i.test(file.name);
+    if (/\.pdf$/i.test(file.name) || file.type === 'application/pdf') {
+      // El PDF se adjunta tal cual y se abre en el lector. Sus páginas se
+      // cuentan aquí; el pasaje que se cita se copia del propio PDF.
+      addStatus.textContent = 'Leyendo el PDF…';
+      file.arrayBuffer().then(function (buffer) {
+        var bytes = new Uint8Array(buffer);
+        var raw = '';
+        for (var i = 0; i < bytes.length; i += 8192) { raw += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); }
+        var counted = (raw.match(/\/Type\s*\/Page(?![s\w])/g) || []).length;
+        loadedFile = { name: file.name, text: '', pdfUrl: URL.createObjectURL(file), pdfPages: counted || 1, pdfCounted: counted > 0 };
+        if (!field('title').value.trim()) { field('title').value = file.name.replace(/\.[^.]+$/, ''); }
+        addStatus.textContent = 'PDF leído' + (counted ? ': ' + counted + (counted === 1 ? ' página' : ' páginas') : '') + '. Pulsa «Procesar documento».';
+      }).catch(function () {
+        addStatus.textContent = 'No se pudo leer el PDF.';
+      });
+      return;
+    }
     if (!isWord && !looksLikeText) {
-      addStatus.textContent = 'Por ahora se leen archivos de Word (.docx) y de texto.';
+      addStatus.textContent = 'Se leen archivos PDF, de Word (.docx) y de texto.';
       return;
     }
     addStatus.textContent = 'Leyendo el archivo…';
@@ -2665,7 +2736,10 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
       text: local ? loadedFile.text : field('text').value,
       origin: origin,
       url: rawUrl,
-      file: local ? loadedFile.name : ''
+      file: local ? loadedFile.name : '',
+      pdfUrl: local ? loadedFile.pdfUrl : '',
+      pdfPages: local ? loadedFile.pdfPages : 0,
+      pdfCounted: local ? loadedFile.pdfCounted : false
     });
     if (!id) {
       addStatus.textContent = local ? 'Escribe el título del documento.' : 'Escribe el título y pega el texto del documento.';
