@@ -337,6 +337,93 @@ async function procesarDocumento(peticion) {
   };
 }
 
+/**
+ * Director editorial para POST /plan.
+ * Devuelve un plan de maquetación (LayoutPlan v1) que apunta al texto por
+ * rangos: el modelo señala una frase literal y aquí se convierte en posiciones.
+ * Si la frase no aparece tal cual en el párrafo, el plan se rechaza.
+ */
+function validarPeticionPlan(body) {
+  if (!body || typeof body !== "object") return "El cuerpo debe ser un objeto JSON.";
+  if (!Array.isArray(body.paragraphs) || body.paragraphs.length === 0 || !body.paragraphs.every((p) => typeof p === "string")) {
+    return "El campo 'paragraphs' debe ser una lista no vacía de cadenas.";
+  }
+  for (const campo of ["styles", "formats"]) {
+    if (!Array.isArray(body[campo]) || body[campo].length === 0 || !body[campo].every((v) => typeof v === "string")) {
+      return `El campo '${campo}' debe ser una lista no vacía de cadenas.`;
+    }
+  }
+  return null;
+}
+
+function construirPlan(salida, peticion) {
+  if (!salida || typeof salida !== "object") return null;
+  const total = peticion.paragraphs.length;
+  if (!peticion.styles.includes(salida.style) || !peticion.formats.includes(salida.format)) return null;
+  if (!Number.isInteger(salida.chronologyAfterParagraph) || salida.chronologyAfterParagraph < 0 || salida.chronologyAfterParagraph >= total) return null;
+
+  let pullQuote = null;
+  const pq = salida.pullQuote;
+  if (pq && typeof pq === "object") {
+    if (!Number.isInteger(pq.paragraph) || pq.paragraph < 0 || pq.paragraph >= total) return null;
+    if (typeof pq.quote !== "string" || pq.quote.trim().length < 20 || pq.quote.length > 320) return null;
+    if (pq.quote.includes("[[") || pq.quote.includes("]]")) return null;
+    const start = peticion.paragraphs[pq.paragraph].indexOf(pq.quote);
+    if (start === -1) return null; // la cita no es literal: se rechaza el plan
+    pullQuote = { paragraph: pq.paragraph, start, end: start + pq.quote.length, accentStart: null, accentEnd: null };
+    if (typeof pq.accent === "string" && pq.accent.trim()) {
+      const inside = pq.quote.indexOf(pq.accent);
+      if (inside !== -1) {
+        pullQuote.accentStart = start + inside;
+        pullQuote.accentEnd = start + inside + pq.accent.length;
+      }
+    }
+  }
+
+  let exhibitTitle = "";
+  if (typeof salida.exhibitTitle === "string") {
+    exhibitTitle = salida.exhibitTitle.trim();
+    if (exhibitTitle.length > 110) return null;
+  }
+
+  return {
+    version: 1,
+    style: salida.style,
+    format: salida.format,
+    chronologyAfterParagraph: salida.chronologyAfterParagraph,
+    pullQuote,
+    exhibitTitle,
+  };
+}
+
+async function dirigirMaquetacion(peticion) {
+  const systemPrompt = [
+    "Eres el director editorial de Drafty, un editor jurídico. Decides cómo maquetar un escrito; nunca lo reescribes.",
+    "Responde únicamente con un objeto JSON válido, sin explicaciones, con exactamente estas claves:",
+    '{"style": "<uno de los estilos>", "format": "<uno de los formatos>", "chronologyAfterParagraph": <índice de párrafo>, "pullQuote": {"paragraph": <índice>, "quote": "<frase copiada literalmente del párrafo>", "accent": "<de 2 a 4 palabras seguidas de esa frase>"}, "exhibitTitle": "<título de hasta 100 caracteres>"}',
+    "Reglas:",
+    "- 'quote' debe ser una frase que aparezca carácter por carácter en el párrafo indicado, de 40 a 220 caracteres, sin corchetes dobles. Elige la que mejor resuma la posición del escrito.",
+    "- 'accent' son de 2 a 4 palabras consecutivas tomadas de 'quote'.",
+    "- 'exhibitTitle' es un título para el cuadro de cronología que enuncie lo que la cronología muestra. Es una propuesta: el abogado decidirá si la acepta. No afirmes hechos que no estén en el texto.",
+    "- 'chronologyAfterParagraph' es el párrafo tras el cual conviene poner la cronología.",
+  ].join("\n");
+
+  const userPrompt = [
+    `Estilos disponibles: ${JSON.stringify(peticion.styles)}`,
+    `Formatos disponibles: ${JSON.stringify(peticion.formats)}`,
+    "",
+    "Párrafos del borrador, con su índice:",
+    ...peticion.paragraphs.map((p, i) => `[${i}] ${p}`),
+  ].join("\n");
+
+  const texto = await llamarModelo({ system: systemPrompt, user: userPrompt });
+  const plan = construirPlan(parsearJsonModelo(texto), peticion);
+  if (!plan) {
+    throw new UpstreamError("La salida del modelo no cumple el contrato del plan de maquetación.", 502);
+  }
+  return plan;
+}
+
 function enviarJson(res, statusCode, body) {
   const payload = JSON.stringify(body);
   res.writeHead(statusCode, {
@@ -387,7 +474,7 @@ function crearServidor() {
       return;
     }
 
-    if (url.pathname !== "/sugerir" && url.pathname !== "/procesar") {
+    if (url.pathname !== "/sugerir" && url.pathname !== "/procesar" && url.pathname !== "/plan") {
       enviarJson(res, 404, { error: "Ruta no encontrada." });
       return;
     }
@@ -421,6 +508,21 @@ function crearServidor() {
       return;
     }
 
+    if (url.pathname === "/plan") {
+      const errorPlan = validarPeticionPlan(body);
+      if (errorPlan) {
+        enviarJson(res, 400, { error: errorPlan });
+        return;
+      }
+      try {
+        enviarJson(res, 200, await dirigirMaquetacion(body));
+      } catch (err) {
+        const status = err instanceof UpstreamError ? err.statusCode : 502;
+        enviarJson(res, status, { error: err.message || "Error al generar el plan." });
+      }
+      return;
+    }
+
     // url.pathname === "/procesar"
     const errorValidacion = validarPeticionProcesar(body);
     if (errorValidacion) {
@@ -442,7 +544,7 @@ if (require.main === module) {
   server.listen(PORT, () => {
     const model = (process.env.DRAFTY_MODEL || DEFAULT_MODEL).trim();
     console.log(
-      `Drafty servidor escuchando en http://localhost:${PORT} (/sugerir, /procesar · modelo: ${model})`
+      `Drafty servidor escuchando en http://localhost:${PORT} (/sugerir, /procesar, /plan · modelo: ${model})`
     );
   });
 }
@@ -452,6 +554,8 @@ module.exports = {
   llamarModelo,
   sugerirPresentacion,
   procesarDocumento,
+  dirigirMaquetacion,
+  construirPlan,
   validarPeticion,
   validarPeticionProcesar,
   esRespuestaValida,

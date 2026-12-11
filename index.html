@@ -1725,6 +1725,17 @@
     .style-casa .cuadro-label, .style-casa .imagen-marco { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   }
 
+  /* Plan del director editorial: vista de revisión y cita destacada. */
+  .plan-extra { flex: 1 1 100%; font-size: 0.88rem; }
+  .plan-extra p { margin: 0 0 6px; }
+  .plan-extra label { display: flex; gap: 8px; align-items: flex-start; }
+  .sheet .is-pullquote .caja p.para { font-size: 1.5em; line-height: 1.25; font-weight: 700; }
+  .sheet .acento { color: #0a8fe0; }
+  .style-casa .is-pullquote .caja p.para { font-size: 2.5em; line-height: 1.08; }
+  .style-casa .is-pullquote .caja p.para::first-line { color: inherit; }
+  .style-accesible .is-pullquote .caja p.para { font-size: 1.2em; }
+  .style-accesible .acento { color: inherit; text-decoration: underline; text-decoration-thickness: 3px; }
+
   /* Formatos de página. Van después de los estilos para mandar sobre su medida. */
   .sheet.format-carta { width: min(100%, 816px); min-height: 1056px; }
   .sheet.format-oficio { width: min(100%, 816px); min-height: 1285px; }
@@ -1973,6 +1984,10 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
   </details>
   <div id="pres-proposal" class="pres-proposal" hidden>
     <p id="pres-proposal-text"></p>
+    <div id="pres-plan-extra" class="plan-extra" hidden>
+      <p id="pres-plan-quote"></p>
+      <label id="pres-plan-title-label" hidden><input type="checkbox" id="pres-plan-title-accept"> <span id="pres-plan-title-text"></span></label>
+    </div>
     <button type="button" id="pres-proposal-apply" class="primary">Aplicar</button>
     <button type="button" id="pres-proposal-dismiss">Descartar</button>
   </div>
@@ -2637,6 +2652,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
   'use strict';
 
   var ENDPOINT = 'http://localhost:8787/sugerir';
+  var PLAN_ENDPOINT = 'http://localhost:8787/plan';
   var TIMEOUT_MS = 10000;
   var GLOSA_CHARS = 120;
   var STYLES = [
@@ -2711,7 +2727,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
   var pageRule = document.createElement('style');
   pageRule.id = 'pres-page-size';
   document.head.appendChild(pageRule);
-  var state = { style: initialStyle, chronologyAfter: null, proposal: null, title: currentCase.title, grid: false, custom: null, format: 'carta' };
+  var state = { style: initialStyle, chronologyAfter: null, proposal: null, title: currentCase.title, grid: false, custom: null, format: 'carta', pullQuote: null, exhibitTitle: '' };
 
   var doc = document.getElementById('pres-document');
   var styleSelect = document.getElementById('pres-style');
@@ -2862,7 +2878,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     figure.id = 'pres-chronology';
     var caption = el('figcaption');
     caption.appendChild(el('span', 'cuadro-label', 'Cuadro 1'));
-    caption.appendChild(el('span', 'cuadro-title', 'Cronología de hechos'));
+    caption.appendChild(el('span', 'cuadro-title', state.exhibitTitle || 'Cronología de hechos'));
     figure.appendChild(caption);
     var table = el('table', 'chronology');
     var head = table.createTHead().insertRow();
@@ -2992,6 +3008,48 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     return row;
   }
 
+  // Valida un plan del director editorial contra el borrador. El plan solo
+  // trae rangos: el texto de la cita se lee siempre del borrador.
+  function validatePlan(plan, request) {
+    if (!plan || plan.version !== 1) { return false; }
+    if (request.styles.indexOf(plan.style) === -1 || !Object.prototype.hasOwnProperty.call(FORMATS, plan.format)) { return false; }
+    if (!Number.isInteger(plan.chronologyAfterParagraph) || plan.chronologyAfterParagraph < 0 || plan.chronologyAfterParagraph >= request.paragraphs.length) { return false; }
+    if (typeof plan.exhibitTitle !== 'string' || plan.exhibitTitle.length > 110) { return false; }
+    var q = plan.pullQuote;
+    if (q === null) { return true; }
+    if (!q || !Number.isInteger(q.paragraph) || q.paragraph < 0 || q.paragraph >= request.paragraphs.length) { return false; }
+    var text = request.paragraphs[q.paragraph];
+    if (!Number.isInteger(q.start) || !Number.isInteger(q.end) || q.start < 0 || q.end > text.length || q.end - q.start < 20) { return false; }
+    var slice = text.slice(q.start, q.end);
+    if (slice.indexOf('[[') !== -1 || slice.indexOf(']]') !== -1) { return false; }
+    if (q.accentStart !== null && q.accentStart !== undefined) {
+      if (!Number.isInteger(q.accentStart) || !Number.isInteger(q.accentEnd) || q.accentStart < q.start || q.accentEnd > q.end || q.accentEnd <= q.accentStart) { return false; }
+    }
+    return true;
+  }
+
+  // La cita destacada se dibuja con el texto del borrador. Si el párrafo
+  // cambió desde que se aplicó el plan, la cita se retira sola.
+  function pullQuoteRow(index, rawParagraphs) {
+    var q = state.pullQuote;
+    if (!q || q.paragraph !== index) { return null; }
+    var text = rawParagraphs[index] || '';
+    if (text.slice(q.start, q.end) !== q.text) { state.pullQuote = null; return null; }
+    var row = el('div', 'row is-box is-pullquote');
+    var box = el('div', 'caja');
+    var p = el('p', 'para');
+    if (q.accentStart !== null && q.accentStart !== undefined) {
+      p.appendChild(document.createTextNode(text.slice(q.start, q.accentStart)));
+      p.appendChild(el('span', 'acento', text.slice(q.accentStart, q.accentEnd)));
+      p.appendChild(document.createTextNode(text.slice(q.accentEnd, q.end)));
+    } else {
+      p.appendChild(document.createTextNode(q.text));
+    }
+    box.appendChild(p);
+    row.appendChild(box);
+    return row;
+  }
+
   function wideRow(node) {
     var row = el('div', 'row is-wide');
     row.appendChild(node);
@@ -3042,6 +3100,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
       indexList.appendChild(item);
     }
 
+    var rawParagraphs = splitParagraphs(draft.text);
     var body = el('div', 'doc-body');
     doc.appendChild(body);
     var section = el('h4', '', currentCase.section);
@@ -3065,6 +3124,8 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
       if (paragraph.type === 'heading') {
         addEntry(row.firstChild, row.firstChild.textContent.replace(/\d+$/, ''), paragraph.level === 1 ? 1 : 2);
       }
+      var quote = pullQuoteRow(index, rawParagraphs);
+      if (quote) { body.appendChild(quote); }
       if (showChronology && state.chronologyAfter === index) { placeChronology(); }
     });
     if (showChronology && !chronologyPlaced) { placeChronology(); }
@@ -3108,10 +3169,22 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     }
     if (hasChronology && count > 0) { chronoAfter.value = String(state.chronologyAfter); }
 
+    document.getElementById('pres-format').value = state.format;
     proposalBox.hidden = state.proposal === null;
+    var extra = document.getElementById('pres-plan-extra');
+    extra.hidden = true;
     if (state.proposal) {
       proposalText.textContent = 'Propuesta: estilo ' + styleLabel(state.proposal.style) +
         ', con la cronología después del párrafo ' + (state.proposal.chronologyAfterParagraph + 1) + '.';
+      var plan = state.proposal.plan;
+      if (plan) {
+        extra.hidden = false;
+        document.getElementById('pres-plan-quote').textContent = 'Formato ' + FORMATS[plan.format].label + '. ' +
+          (plan.pullQuote ? 'Cita destacada, tomada del párrafo ' + (plan.pullQuote.paragraph + 1) + ': «' + state.proposal.quoteText + '»' : 'Sin cita destacada.');
+        var titleLabel = document.getElementById('pres-plan-title-label');
+        titleLabel.hidden = !plan.exhibitTitle;
+        document.getElementById('pres-plan-title-text').textContent = 'Usar el título que propone el agente para el cuadro: «' + plan.exhibitTitle + '». Es texto nuevo, no del borrador.';
+      }
     }
   }
 
@@ -3136,11 +3209,14 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
 
   function suggest() {
     var draft = window.drafty.getDraft();
+    var paragraphs = splitParagraphs(draft.text);
     var request = {
       text: draft.text,
       sourceIds: draft.sources.map(function (source) { return source.id; }),
       styles: STYLES.filter(function (style) { return !style.own; }).map(function (style) { return style.id; }),
-      paragraphCount: splitParagraphs(draft.text).length
+      paragraphCount: paragraphs.length,
+      paragraphs: paragraphs,
+      formats: Object.keys(FORMATS)
     };
     if (request.paragraphCount === 0) {
       setStatus('Escribe al menos un párrafo antes de pedir una propuesta.', true);
@@ -3153,15 +3229,33 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     setStatus('Consultando la propuesta…');
     render();
 
-    fetch(ENDPOINT, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(request),
-      signal: controller.signal
+    function post(url) {
+      return fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(request),
+        signal: controller.signal
+      });
+    }
+    // Primero el director editorial; un servidor anterior solo conoce /sugerir.
+    post(PLAN_ENDPOINT).then(function (response) {
+      return response.status === 404 ? post(ENDPOINT) : response;
     }).then(function (response) {
       if (!response.ok) { throw new Error('estado ' + response.status); }
       return response.json();
     }).then(function (data) {
+      if (data && data.version !== undefined) {
+        if (!validatePlan(data, request)) { throw new Error('respuesta no válida'); }
+        state.proposal = {
+          style: data.style,
+          chronologyAfterParagraph: data.chronologyAfterParagraph,
+          plan: data,
+          quoteText: data.pullQuote ? request.paragraphs[data.pullQuote.paragraph].slice(data.pullQuote.start, data.pullQuote.end) : ''
+        };
+        document.getElementById('pres-plan-title-accept').checked = false;
+        setStatus('Revisa el plan del director editorial antes de aplicarlo.');
+        return;
+      }
       if (!isValidProposal(data, request)) { throw new Error('respuesta no válida'); }
       state.proposal = { style: data.style, chronologyAfterParagraph: data.chronologyAfterParagraph };
       setStatus('Revisa la propuesta antes de aplicarla.');
@@ -3286,6 +3380,17 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     // El borrador pudo cambiar mientras se revisaba la propuesta.
     state.style = state.proposal.style;
     state.chronologyAfter = Math.min(state.proposal.chronologyAfterParagraph, Math.max(count - 1, 0));
+    var plan = state.proposal.plan;
+    if (plan) {
+      state.format = plan.format;
+      // Se guarda el texto solo para comprobar después que el párrafo no cambió.
+      state.pullQuote = plan.pullQuote ? {
+        paragraph: plan.pullQuote.paragraph, start: plan.pullQuote.start, end: plan.pullQuote.end,
+        accentStart: plan.pullQuote.accentStart, accentEnd: plan.pullQuote.accentEnd, text: state.proposal.quoteText
+      } : null;
+      // El título es texto nuevo: solo entra si el usuario marcó la casilla.
+      state.exhibitTitle = plan.exhibitTitle && document.getElementById('pres-plan-title-accept').checked ? plan.exhibitTitle : '';
+    }
     state.proposal = null;
     setStatus('Propuesta aplicada.');
     render();
