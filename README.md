@@ -21,12 +21,17 @@ El repositorio está en su commit base. Contiene el esqueleto de la página, las
 
 ## Cómo se construye
 
-Tres modelos de código trabajan sobre el mismo archivo, cada uno en su rama y en sus bloques, con una persona que decide el alcance.
+Cuatro modelos de código trabajan en el proyecto, cada uno en su rama, con una persona que decide el alcance. Tres escriben en bloques separados del mismo archivo y el cuarto se ocupa del servidor de IA y de revisar las entregas.
 
 | Rol | Agente | Rama |
 | --- | --- | --- |
 | Integrador | Claude | `main` |
 | Editor | Codex | `drafty/editor` |
-| Presentación | Gemini | `drafty/presentacion` |
+| Presentación | Muse | `drafty/presentacion` |
+| Apoyo | Gemini | `drafty/apoyo` |
 
 El reparto, el contrato entre los bloques, el flujo de ramas y el registro de entregas están en [`AGENTS.md`](AGENTS.md), que es el documento central de coordinación. `CLAUDE.md` y `GEMINI.md` solo remiten a él.
+
+## Licencia
+
+[MIT](LICENSE).

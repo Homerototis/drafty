@@ -1,8 +1,8 @@
 # Drafty · documento central de coordinación
 
-Drafty es un editor jurídico con fuentes a la vista. En la demo, el abogado redacta, cita un fragmento de un acuse, vuelve a ese pasaje desde la cita y revisa una demanda maquetada con una cronología. Hay 180 minutos, tres agentes de código y una persona que decide.
+Drafty es un editor jurídico con fuentes a la vista. En la demo, el abogado redacta, cita un fragmento de un acuse, vuelve a ese pasaje desde la cita y revisa una demanda maquetada con una cronología. Hay 180 minutos, cuatro agentes de código y una persona que decide.
 
-Este archivo es la única fuente de verdad sobre el reparto, el contrato, el flujo de ramas y el estado. Codex lo carga por nombre. Claude y Gemini lo cargan a través de `CLAUDE.md` y `GEMINI.md`, que solo apuntan aquí. El `README.md` es la portada para quien evalúa el repositorio y no repite el contrato.
+Este archivo es la única fuente de verdad sobre el reparto, el contrato, el flujo de ramas y el estado. Codex lo carga por nombre. Claude y Gemini lo cargan a través de `CLAUDE.md` y `GEMINI.md`, que solo apuntan aquí. Muse lo lee al empezar porque su encargo se lo pide. El `README.md` es la portada para quien evalúa el repositorio y no repite el contrato.
 
 ## Cómo usar este documento
 
@@ -19,22 +19,24 @@ Este archivo es la única fuente de verdad sobre el reparto, el contrato, el flu
 
 ## Reparto
 
-Los tres agentes trabajan sobre el mismo archivo, `index.html`, cada uno en su rama y dentro de sus bloques.
+Tres agentes escriben en `index.html`, cada uno en su rama y dentro de sus bloques. El cuarto trabaja fuera de ese archivo y revisa lo que entregan los otros.
 
-| Rol | Agente | Rama | Bloques de `index.html` | Entrega |
+| Rol | Agente | Rama | Qué le pertenece | Entrega |
 | --- | --- | --- | --- | --- |
 | Integrador | Claude | `main` | Esqueleto, separadores, este documento | Fija el punto de partida, registra cambios de contrato, integra las dos ramas y prueba la demo completa. |
 | Modelo A · Editor | Codex | `drafty/editor` | Marcado y script `EDITOR` | Borrador, panel con las tres fuentes ficticias, botón «Citar aquí» y retorno al fragmento citado. Conserva el cursor al pulsar el botón y los identificadores de las fuentes al editar. |
-| Modelo B · Presentación | Gemini | `drafty/presentacion` | Marcado y script `PRESENTACION`, y el bloque `ESTILOS` (pantalla e impresión) | Vista de demanda, notas numeradas y enlazadas, cronología con referencias y salida por impresión a PDF. Incorpora la propuesta de IA si el endpoint está disponible dentro del plazo. |
+| Modelo B · Presentación | Muse | `drafty/presentacion` | Marcado y script `PRESENTACION`, y el bloque `ESTILOS` (pantalla e impresión) | Vista de demanda, notas numeradas y enlazadas, cronología con referencias y salida por impresión a PDF. Incorpora la propuesta de IA si el endpoint está disponible dentro del plazo. |
+| Modelo C · Apoyo | Gemini | `drafty/apoyo` | La carpeta `servidor/`. Nada dentro de `index.html` | Endpoint de IA para «Sugerir presentación», publicado antes del minuto 100. Revisa las entregas de A y B contra el contrato y pasa los hallazgos al integrador. |
 
-Homero decide el alcance, arranca las sesiones de Codex y Gemini, y pasa los mensajes entre los tres.
+Homero decide el alcance, arranca las sesiones de Codex, Muse y Gemini, y pasa los mensajes entre los cuatro.
 
 ## Reglas de trabajo
 
 - La aplicación es un solo archivo, `index.html`, que se abre directamente en el navegador. No hay paso de compilación ni dependencias.
+- El servidor de IA es opcional. Vive en `servidor/`, corre con Node 18 o superior y tampoco tiene dependencias.
 - No se cargan recursos de red (fuentes, librerías, imágenes remotas). La única llamada de red permitida es la del endpoint de IA, y la demo tiene que funcionar sin ella.
 - Toda la interfaz está en español. Los datos del caso son ficticios.
-- Cada agente toca solo el interior de sus bloques. Nadie mueve, borra ni renombra las líneas de marcador ni los separadores.
+- Cada agente toca solo el interior de sus bloques. Nadie mueve, borra ni renombra las líneas de marcador ni los separadores. El Modelo C no edita `index.html`.
 - Un cambio fuera de tus bloques, o un cambio de interfaz, se propone al integrador antes de escribirlo.
 
 ## Mapa de `index.html`
@@ -147,11 +149,18 @@ Modelo B:
 git switch -c drafty/presentacion origin/main
 ```
 
-Si los dos agentes corren en el mismo equipo, el integrador puede abrir dos copias de trabajo desde el directorio del repositorio en lugar de dos clones:
+Modelo C:
+
+```bash
+git switch -c drafty/apoyo origin/main
+```
+
+Si varios agentes corren en el mismo equipo, el integrador puede abrir una copia de trabajo para cada uno desde el directorio del repositorio en lugar de varios clones:
 
 ```bash
 git worktree add -b drafty/editor ../drafty-editor main
 git worktree add -b drafty/presentacion ../drafty-presentacion main
+git worktree add -b drafty/apoyo ../drafty-apoyo main
 ```
 
 ### Entrega
@@ -176,6 +185,19 @@ Bloqueo o cambio de contrato: ninguno | …
 
 El cuarto dato es el propio commit. Si un agente solo puede responder por chat, recibe este documento y el `index.html` del commit base, y devuelve un diff de sus bloques para que el integrador lo aplique a su rama.
 
+### Revisión
+
+Cuando A o B publica una entrega, el Modelo C la abre sin crear rama propia sobre ella:
+
+```bash
+git fetch origin
+git switch --detach origin/drafty/editor
+```
+
+Recorre los puntos del contrato que tocan a esa entrega y los pasos de la prueba final que ya se puedan dar. En el editor, la prioridad es el cursor: insertar al principio, en medio y al final del borrador, con texto seleccionado, y comprobar que el foco vuelve al borrador, que el evento se emite y que los IDs de las fuentes siguen intactos.
+
+Pasa al integrador un informe con cuatro datos: rama y commit revisados, qué comprobó, qué falla y cómo reproducirlo, y la corrección que propone. El Modelo C no corrige `index.html` por su cuenta. Si propone un cambio, lo manda como diff en el informe y lo aplica el dueño del bloque.
+
 ### Integración
 
 El integrador revisa cada rama y las incorpora una por una desde `main`:
@@ -186,34 +208,56 @@ git merge --no-ff origin/drafty/editor
 git diff --check HEAD^ HEAD
 git merge --no-ff origin/drafty/presentacion
 git diff --check HEAD^ HEAD
+git merge --no-ff origin/drafty/apoyo
 git push origin main
 ```
 
-Si Git marca un conflicto, el integrador revisa ambos cambios, conserva los bloques acordados, completa el merge y prueba la ruta de cita antes de seguir. Después de cada integración, los agentes traen `main` a su rama con `git merge origin/main` antes de continuar. `main` es siempre la versión que se va a ensayar.
+La rama de apoyo solo añade archivos en `servidor/`, así que no puede chocar con las otras dos. Si Git marca un conflicto, el integrador revisa ambos cambios, conserva los bloques acordados, completa el merge y prueba la ruta de cita antes de seguir. Después de cada integración, los agentes traen `main` a su rama con `git merge origin/main` antes de continuar. `main` es siempre la versión que se va a ensayar.
 
 ## Cronograma de 180 minutos
 
-El minuto 0 es el momento en que Homero arranca las sesiones de los modelos A y B. La hora queda anotada en «Estado».
+El minuto 0 es el momento en que Homero arranca las sesiones de los modelos A, B y C. La hora queda anotada en «Estado».
 
-| Minutos | Modelo A | Modelo B | Integración |
-| --- | --- | --- | --- |
-| 0–20 | Revisa el texto y las tres fuentes del esqueleto y los ajusta. | Bosqueja la pantalla y la vista impresa. | Confirma que ambos parten del mismo commit de `main` y resuelve dudas del contrato. |
-| 20–75 | Implementa redactar, citar y volver al fragmento. | Construye la vista de demanda y las notas contra la interfaz del esqueleto. | Recibe ambos commits y comprueba la cita de ida y vuelta. |
-| 75–115 | Prueba el editor integrado y corrige fallos de cursor o enlaces. | Termina la cronología enlazada y la impresión a PDF. | Abre la primera versión completa y verifica el PDF. |
-| 115–145 | Revisa la trazabilidad entre la cronología y las fuentes. | Con un endpoint disponible al minuto 115, añade «Sugerir presentación». | Integra y verifica la aprobación de la propuesta. Guarda un commit estable al minuto 145. |
-| 145–180 | Prueba la demo desde cero. | Pule la legibilidad y el manejo de errores. | Ensaya el recorrido y consolida solo las correcciones que lo mejoren. |
+| Minutos | Modelo A | Modelo B | Modelo C | Integración |
+| --- | --- | --- | --- | --- |
+| 0–20 | Revisa el texto y las tres fuentes del esqueleto y los ajusta. | Bosqueja la pantalla y la vista impresa. | Lee el contrato del endpoint y confirma con Homero el proveedor y la clave. | Confirma que todos parten del mismo commit de `main` y resuelve dudas del contrato. |
+| 20–75 | Implementa redactar, citar y volver al fragmento. | Construye la vista de demanda y las notas contra la interfaz del esqueleto. | Implementa el endpoint y lo prueba con peticiones de ejemplo. | Recibe los commits de A y B y comprueba la cita de ida y vuelta. |
+| 75–115 | Prueba el editor integrado y corrige fallos de cursor o enlaces. | Termina la cronología enlazada y la impresión a PDF. | Publica el endpoint antes del minuto 100. Revisa la entrega del editor. | Abre la primera versión completa y verifica el PDF. |
+| 115–145 | Revisa la trazabilidad entre la cronología y las fuentes. | Con un endpoint disponible al minuto 115, añade «Sugerir presentación». | Acompaña la conexión con el endpoint y revisa la entrega de presentación. | Integra y verifica la aprobación de la propuesta. Guarda un commit estable al minuto 145. |
+| 145–180 | Prueba la demo desde cero. | Pule la legibilidad y el manejo de errores. | Recorre la prueba final completa en un navegador distinto y reporta lo que falle. | Ensaya el recorrido y consolida solo las correcciones que lo mejoren. |
 
 ## Propuesta de IA y corte del minuto 115
 
-La llamada de IA recibe el texto del caso ficticio y los IDs de sus fuentes. Devuelve un estilo de entre los disponibles y el párrafo junto al cual insertar la cronología. El abogado revisa la propuesta y decide si la aplica. La vista valida el estilo y el número de párrafo antes de aplicarlos, y mantiene el borrador tal como lo escribió el usuario. La clave vive en el servidor y nunca entra en `index.html` ni en el repositorio.
+La llamada de IA recibe el texto del caso ficticio y los IDs de sus fuentes. Devuelve un estilo de entre los disponibles y el párrafo junto al cual insertar la cronología. El abogado revisa la propuesta y decide si la aplica. El borrador queda tal como lo escribió el usuario.
 
-Forma prevista de la respuesta, a confirmar cuando exista el endpoint:
+### Contrato del endpoint
 
-```json
-{ "style": "clasico", "chronologyAfterParagraph": 1 }
+El Modelo C construye el servidor y el Modelo B lo consume. Los dos trabajan en paralelo contra esta forma:
+
+```text
+POST http://localhost:8787/sugerir
+Content-Type: application/json
+
+Petición  → { text, sourceIds, styles, paragraphCount }
+Respuesta → { style, chronologyAfterParagraph }
 ```
 
-Si al minuto 115 no hay endpoint, queda un botón «Insertar cronología» con los tres hechos precargados y la plantilla de impresión. Ese botón se construye en cualquier caso, porque es también la salida cuando la llamada falla.
+- `styles` es la lista de nombres de estilo que ofrece la presentación. El Modelo B decide cuáles son y los envía. `style` es uno de esa lista.
+- `chronologyAfterParagraph` es un entero entre 0 y `paragraphCount − 1`.
+- El servidor comprueba la salida del modelo antes de responder. Si no cumple lo anterior, responde con estado 502.
+- El servidor responde con `Access-Control-Allow-Origin: *` y atiende la petición `OPTIONS` previa, porque `index.html` se abre desde el disco.
+- La presentación vuelve a validar `style` y `chronologyAfterParagraph` antes de aplicarlos. Ante cualquier otro estado, una respuesta inválida o más de 10 segundos de espera, avisa al usuario y deja disponible «Insertar cronología».
+- La dirección del endpoint vive en una sola constante del script `PRESENTACION`.
+
+### Servidor
+
+- Un solo archivo, `servidor/sugerir.js`, que arranca con `node servidor/sugerir.js`.
+- La clave se lee de una variable de entorno. El nombre de la variable y el proveedor quedan documentados en la cabecera del archivo. La clave nunca entra en `index.html` ni en el repositorio.
+- Homero indica el proveedor y aporta la clave al arrancar la sesión del Modelo C.
+
+### Corte
+
+El endpoint se publica en `drafty/apoyo` antes del minuto 100. Si al minuto 115 no está integrado y probado, la demo va sin IA. El botón «Insertar cronología», con los tres hechos precargados y la plantilla de impresión, se construye en cualquier caso, porque es también la salida cuando la llamada falla.
 
 ## Encargos para pegar en cada sesión
 
@@ -227,6 +271,12 @@ Lee AGENTS.md y dime de qué commit partes con git rev-parse origin/main. Trabaj
 
 ```text
 Lee AGENTS.md y dime de qué commit partes con git rev-parse origin/main. Trabaja en la rama drafty/presentacion. Implementa los bloques PRESENTACION y ESTILOS de index.html según el contrato. Prueba contra la interfaz que ya trae el esqueleto y repite la prueba con la vista integrada cuando esté disponible. Prioriza la nota enlazada, la cronología y el PDF. Aplica el corte de IA del minuto 115. Entrega un commit con el resumen de cuatro datos y publica la rama.
+```
+
+### Modelo C
+
+```text
+Lee AGENTS.md y dime de qué commit partes con git rev-parse origin/main. Trabaja en la rama drafty/apoyo y no edites index.html. Primero pregúntame el proveedor de IA y cómo recibirás la clave. Implementa servidor/sugerir.js según el contrato del endpoint, pruébalo con peticiones de ejemplo y publica la rama antes del minuto 100 con el resumen de cuatro datos. Cuando te avise de una entrega del editor o de la presentación, revísala como indica la sección «Revisión» y dame el informe.
 ```
 
 ## Prueba final de la demo
@@ -243,10 +293,11 @@ Lee AGENTS.md y dime de qué commit partes con git rev-parse origin/main. Trabaj
 | Commit base | `f811c04` trae el esqueleto. Las ramas salen de la punta de `main` al minuto 0. |
 | Repositorio remoto | https://github.com/Homerototis/drafty, con `main` publicada. |
 | Minuto 0 | Pendiente. |
-| Contrato | Versión inicial de este documento. |
+| Contrato | Versión inicial, más el contrato del endpoint. |
 | Editor | Versión mínima en el esqueleto. Pendiente de implementar. |
 | Presentación | Pendiente de implementar. |
-| Endpoint de IA | Sin decidir. |
+| Endpoint de IA | Asignado al Modelo C. Proveedor y clave pendientes de Homero. |
+| Licencia | MIT. |
 | Demo integrada | Pendiente de implementar y ensayar. |
 
 ## Registro de entregas
@@ -259,4 +310,6 @@ El integrador copia aquí cada entrega recibida.
 
 ## Cambios de contrato
 
-Ninguno desde la versión inicial.
+| Commit | Cambio |
+| --- | --- |
+| «Reparto: Muse en presentación y Gemini de apoyo» | Muse asume el Modelo B. Gemini pasa a Modelo C, con la carpeta `servidor/` y la revisión de entregas. Se añade el contrato del endpoint de IA. La interfaz entre editor y presentación no cambia. |
