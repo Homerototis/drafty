@@ -150,4 +150,51 @@ final class DraftyCoreTests: XCTestCase {
         XCTAssertFalse(SuggestionResponse(style: "clasico", chronologyAfterParagraph: 3).isValid(for: request))
         XCTAssertFalse(SuggestionResponse(style: "clasico", chronologyAfterParagraph: -1).isValid(for: request))
     }
+
+    // MARK: Plan de maquetación
+
+    private let planStyles = ["casa", "clasico"]
+
+    private var planDraft: Draft {
+        Draft(text: "Uno. [[acuse-1]]\n\nEl club responde con información general sobre su participación en el mercado.\n\n🙂 Tres, con una frase suficientemente larga.", sources: sources)
+    }
+
+    func testLayoutPlanDecodesTheServerShape() throws {
+        let json = Data(#"{"version":1,"style":"casa","format":"oficio","chronologyAfterParagraph":1,"pullQuote":{"paragraph":1,"start":0,"end":63,"accentStart":21,"accentEnd":40},"exhibitTitle":"Dos hechos en dos meses"}"#.utf8)
+        let plan = try JSONDecoder().decode(LayoutPlan.self, from: json)
+        XCTAssertTrue(plan.isValid(for: planDraft, styles: planStyles))
+        XCTAssertEqual(plan.pullQuoteText(in: planDraft, styles: planStyles), "El club responde con información general sobre su participación")
+        let withoutQuote = Data(#"{"version":1,"style":"clasico","format":"carta","chronologyAfterParagraph":0,"pullQuote":null,"exhibitTitle":""}"#.utf8)
+        let simple = try JSONDecoder().decode(LayoutPlan.self, from: withoutQuote)
+        XCTAssertTrue(simple.isValid(for: planDraft, styles: planStyles))
+        XCTAssertNil(simple.pullQuoteText(in: planDraft, styles: planStyles))
+    }
+
+    func testLayoutPlanRejectsWhatDoesNotFitTheDraft() {
+        func plan(style: String = "casa", format: String = "carta", after: Int = 0, quote: LayoutPlan.PullQuote? = nil, title: String = "", version: Int = 1) -> LayoutPlan {
+            LayoutPlan(version: version, style: style, format: format, chronologyAfterParagraph: after, pullQuote: quote, exhibitTitle: title)
+        }
+        XCTAssertTrue(plan().isValid(for: planDraft, styles: planStyles))
+        XCTAssertFalse(plan(version: 2).isValid(for: planDraft, styles: planStyles))
+        XCTAssertFalse(plan(style: "barroco").isValid(for: planDraft, styles: planStyles))
+        XCTAssertFalse(plan(format: "tabloide").isValid(for: planDraft, styles: planStyles))
+        XCTAssertFalse(plan(after: 3).isValid(for: planDraft, styles: planStyles))
+        XCTAssertFalse(plan(title: String(repeating: "x", count: 111)).isValid(for: planDraft, styles: planStyles))
+        // Rango fuera del párrafo, demasiado corto, o en un párrafo que no existe.
+        XCTAssertFalse(plan(quote: .init(paragraph: 1, start: 0, end: 500)).isValid(for: planDraft, styles: planStyles))
+        XCTAssertFalse(plan(quote: .init(paragraph: 1, start: 0, end: 10)).isValid(for: planDraft, styles: planStyles))
+        XCTAssertFalse(plan(quote: .init(paragraph: 9, start: 0, end: 30)).isValid(for: planDraft, styles: planStyles))
+        // Una cita destacada no puede arrastrar un token.
+        XCTAssertFalse(plan(quote: .init(paragraph: 0, start: 0, end: 16)).isValid(for: Draft(text: "Uno, dos y tres. [[acuse-1]] y algo más de texto.", sources: sources), styles: planStyles))
+        XCTAssertFalse(plan(quote: .init(paragraph: 0, start: 0, end: 30)).isValid(for: Draft(text: "Uno, dos y tres. [[acuse-1]] y algo más de texto.", sources: sources), styles: planStyles))
+        // El acento va completo y dentro de la cita.
+        XCTAssertFalse(plan(quote: .init(paragraph: 1, start: 10, end: 60, accentStart: 5, accentEnd: 20)).isValid(for: planDraft, styles: planStyles))
+        XCTAssertFalse(plan(quote: .init(paragraph: 1, start: 10, end: 60, accentStart: 20, accentEnd: nil)).isValid(for: planDraft, styles: planStyles))
+    }
+
+    func testLayoutPlanCountsInUTF16LikeTheWeb() {
+        // «🙂» ocupa dos unidades UTF-16: la cita empieza después de él y del espacio.
+        let plan = LayoutPlan(style: "casa", format: "carta", chronologyAfterParagraph: 0, pullQuote: .init(paragraph: 2, start: 3, end: 3 + 21))
+        XCTAssertEqual(plan.pullQuoteText(in: planDraft, styles: planStyles), "Tres, con una frase s")
+    }
 }
