@@ -1493,6 +1493,123 @@
     background: var(--panel);
   }
   .reader-foot p { flex: 1; margin: 0; color: var(--muted); font-size: 0.85rem; }
+  /* Menú «Mi estilo». */
+  .custom-style { margin: 0 0 10px; padding: 8px 12px; border: 1px solid var(--line); background: var(--panel); font-size: 0.85rem; }
+  .custom-style summary { cursor: pointer; font-weight: 600; }
+  .custom-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 16px; margin-top: 10px; align-items: end; }
+  .custom-grid label { display: grid; gap: 4px; color: var(--muted); }
+  .custom-grid label.custom-check { display: flex; align-items: center; gap: 6px; color: var(--text); }
+  .custom-grid select, .custom-grid input[type=range] { width: 100%; }
+  .custom-grid input[type=color] { width: 100%; height: 32px; padding: 0; border: 1px solid var(--line); background: var(--panel); }
+  .custom-grid output { color: var(--text); font-weight: 600; }
+  .custom-warning { min-height: 1.2em; margin: 8px 0 0; color: var(--warn); }
+  @media print { .custom-style { display: none !important; } }
+
+  /* Estilo «Mi estilo»: todo sale de las variables que fija el menú. */
+  .sheet.style-personalizado {
+    --u: 8px;
+    background-color: var(--p-paper, #fff);
+    font-family: var(--p-font, Georgia, serif);
+    font-size: var(--p-size, 16px);
+    line-height: var(--p-leading, 1.6);
+    letter-spacing: 0;
+  }
+  .style-personalizado .doc-kicker,
+  .style-personalizado h4,
+  .style-personalizado .cuadro-label {
+    font: 600 0.72em/1.4 var(--p-title-font, sans-serif);
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--p-accent, #0b6a8f);
+  }
+  .style-personalizado h3 { margin: 8px 0 6px; font: 700 2em/1.15 var(--p-title-font, sans-serif); letter-spacing: -0.01em; text-transform: none; text-align: left; color: var(--p-title-color, #0b3a5e); }
+  .style-personalizado .sheet-sub { padding-bottom: 16px; border-bottom: 2px solid var(--p-title-color, #0b3a5e); text-align: left; }
+  .style-personalizado h4 { margin: 28px 0 12px; }
+  .style-personalizado .md-h,
+  .style-personalizado .cuadro-title { font-family: var(--p-title-font, sans-serif); color: var(--p-title-color, #0b3a5e); }
+  .style-personalizado .row { margin-bottom: 1em; }
+  .style-personalizado p.para,
+  .style-personalizado .md-h,
+  .style-personalizado .md-list { max-width: var(--p-measure, 62ch); text-align: left; text-indent: 0; font: inherit; }
+  .style-personalizado .md-h { font-weight: 700; }
+  .style-personalizado .lead,
+  .style-personalizado button.note-ref,
+  .style-personalizado button.source-link { color: var(--p-accent, #0b6a8f); }
+  .style-personalizado .lead { font-weight: 700; }
+  .style-personalizado .caja { border-left: 4px solid var(--p-accent, #0b6a8f); }
+  .style-personalizado .row-glosas { display: block; margin-top: 6px; padding-left: 12px; border-left: 2px solid var(--p-accent, #0b6a8f); font-size: 0.78em; line-height: 1.45; }
+  .style-personalizado.no-glosas .row-glosas { display: none; }
+  .style-personalizado table.chronology th { border-bottom: 2px solid var(--p-title-color, #0b3a5e); text-align: left; }
+  .style-personalizado table.chronology td { border-bottom: 1px solid #cfd8e1; }
+  @container (min-width: 560px) {
+    .style-personalizado:not(.no-glosas) .row { grid-template-columns: minmax(0, var(--p-measure, 62ch)) minmax(140px, 1fr); column-gap: 24px; }
+    .style-personalizado .row.is-wide { grid-template-columns: minmax(0, 1fr); }
+  }
+
+  /* Estilo «Lectura accesible». Sigue la guía de estilo de la British Dyslexia
+     Association y el criterio 1.4.12 de WCAG sobre espaciado del texto: letra
+     sin serifa y grande, interlineado de 1,5 o más, separación amplia entre
+     párrafos, letras y palabras con más aire, texto a la izquierda en líneas
+     cortas, papel crema, sin cursivas ni mayúsculas forzadas, y notas con un
+     área de clic grande. */
+  .sheet.style-accesible {
+    --u: 9px;
+    background-color: #fbf5e6;
+    color: #1f1f1f;
+    font: 400 18px/1.8 Verdana, Tahoma, Arial, sans-serif;
+    letter-spacing: 0.05em;
+    word-spacing: 0.18em;
+  }
+  .style-accesible .doc-kicker { font: 700 0.85em/1.5 Verdana, Tahoma, Arial, sans-serif; letter-spacing: 0.05em; text-transform: none; color: #1f1f1f; }
+  .style-accesible h3 { margin: 8px 0; font: 700 1.6em/1.4 Verdana, Tahoma, Arial, sans-serif; letter-spacing: 0.03em; text-transform: none; text-align: left; color: #10324a; }
+  .style-accesible .sheet-sub { padding-bottom: 18px; border-bottom: 3px solid #10324a; font-size: 0.9em; text-align: left; color: #1f1f1f; }
+  .style-accesible h4 { margin: 36px 0 18px; font: 700 1.2em/1.5 Verdana, Tahoma, Arial, sans-serif; letter-spacing: 0.03em; text-transform: none; color: #10324a; }
+  .style-accesible .row { grid-template-columns: minmax(0, 1fr); margin-bottom: 2em; }
+  .style-accesible p.para,
+  .style-accesible .md-h,
+  .style-accesible .md-list { max-width: 60ch; font: inherit; text-align: left; text-indent: 0; }
+  .style-accesible .md-h { font-weight: 700; font-size: 1.2em; color: #10324a; }
+  .style-accesible .md-list li { margin-bottom: 0.8em; }
+  .style-accesible em { font-style: normal; font-weight: 700; }
+  .style-accesible .lead { font: inherit; font-weight: 700; letter-spacing: inherit; color: #10324a; }
+  .style-accesible sup { position: static; top: 0; font-size: 1em; }
+  .style-accesible button.note-ref {
+    min-width: 28px;
+    min-height: 28px;
+    margin-left: 4px;
+    padding: 0 6px;
+    border: 2px solid #10324a;
+    border-radius: 6px;
+    background: #fff;
+    color: #10324a;
+    font: 700 0.8em/1.5 Verdana, Tahoma, Arial, sans-serif;
+  }
+  .style-accesible button.source-link { color: #10324a; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+  .style-accesible button:focus-visible { outline: 4px solid #b45309; outline-offset: 2px; }
+  .style-accesible .row-glosas {
+    display: block;
+    max-width: 60ch;
+    margin-top: 12px;
+    padding: 12px 16px;
+    border-left: 6px solid #10324a;
+    background: #fff;
+    color: #1f1f1f;
+    font: inherit;
+    font-size: 0.85em;
+  }
+  .style-accesible .caja { max-width: 60ch; padding: 18px; border: 3px solid #10324a; border-left-width: 9px; background: #fff; color: #1f1f1f; font: inherit; }
+  .style-accesible .cuadro-label { font: 700 0.85em/1.5 Verdana, Tahoma, Arial, sans-serif; letter-spacing: 0.05em; text-transform: none; color: #1f1f1f; }
+  .style-accesible .cuadro-title { font: 700 1.1em/1.5 Verdana, Tahoma, Arial, sans-serif; color: #10324a; }
+  .style-accesible table.chronology { font-size: 0.9em; }
+  .style-accesible table.chronology th,
+  .style-accesible table.chronology td { padding: 12px; border: 2px solid #10324a; text-align: left; font-weight: 400; text-transform: none; letter-spacing: inherit; background: #fff; }
+  .style-accesible table.chronology th { font-weight: 700; background: #e7eef4; }
+  .style-accesible ol.notes { font: inherit; font-size: 0.9em; }
+  .style-accesible ol.notes li { margin-bottom: 1.2em; }
+  .style-accesible .cuadro-source,
+  .style-accesible ol.notes .note-excerpt,
+  .style-accesible ol.notes .note-origin { color: #1f1f1f; }
+
   /* Subconjunto de Markdown en el borrador: títulos y listas. */
   .sheet .md-h { margin: 0; max-width: 62ch; font-weight: 700; line-height: 1.25; }
   .sheet .md-h1 { font-size: 1.35em; }
@@ -1609,6 +1726,8 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
         <option value="clasico">Clásico</option>
         <option value="arial">Arial</option>
         <option value="rejilla2026">Rejilla 2026</option>
+        <option value="accesible">Lectura accesible</option>
+        <option value="personalizado">Mi estilo</option>
       </select>
     </label>
     <label><input type="checkbox" id="pres-grid"> Rejilla</label>
@@ -1619,6 +1738,52 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     <button type="button" id="pres-suggest">Sugerir infografía</button>
     <button type="button" id="pres-print" class="primary">Guardar como PDF</button>
   </div>
+  <details id="pres-custom" class="custom-style">
+    <summary>Mi estilo: tipografía, colores y medidas</summary>
+    <div class="custom-grid">
+      <label>Letra del texto
+        <select id="pres-c-font" data-custom="font">
+          <option value="serif">Georgia (con serifa)</option>
+          <option value="sistema">Sistema (sin serifa)</option>
+          <option value="arial">Arial</option>
+          <option value="verdana">Verdana</option>
+          <option value="times">Times New Roman</option>
+          <option value="mono">Monoespaciada</option>
+        </select>
+      </label>
+      <label>Letra de los títulos
+        <select id="pres-c-titleFont" data-custom="titleFont">
+          <option value="sistema">Sistema (sin serifa)</option>
+          <option value="serif">Georgia (con serifa)</option>
+          <option value="arial">Arial</option>
+          <option value="verdana">Verdana</option>
+          <option value="times">Times New Roman</option>
+          <option value="mono">Monoespaciada</option>
+        </select>
+      </label>
+      <label>Color de los títulos
+        <input type="color" id="pres-c-titleColor" data-custom="titleColor">
+      </label>
+      <label>Color de acento
+        <input type="color" id="pres-c-accent" data-custom="accent">
+      </label>
+      <label>Color del papel
+        <input type="color" id="pres-c-paper" data-custom="paper">
+      </label>
+      <label>Tamaño de letra <output id="pres-c-size-out"></output>
+        <input type="range" id="pres-c-size" data-custom="size" min="13" max="24" step="1">
+      </label>
+      <label>Interlineado <output id="pres-c-leading-out"></output>
+        <input type="range" id="pres-c-leading" data-custom="leading" min="1.2" max="2.2" step="0.1">
+      </label>
+      <label>Ancho de columna <output id="pres-c-measure-out"></output>
+        <input type="range" id="pres-c-measure" data-custom="measure" min="40" max="80" step="2">
+      </label>
+      <label class="custom-check"><input type="checkbox" id="pres-c-glosas" data-custom="glosas"> Glosas junto al párrafo</label>
+      <button type="button" id="pres-c-reset">Restablecer</button>
+    </div>
+    <p id="pres-c-warning" class="custom-warning" role="status" aria-live="polite"></p>
+  </details>
   <div id="pres-proposal" class="pres-proposal" hidden>
     <p id="pres-proposal-text"></p>
     <button type="button" id="pres-proposal-apply" class="primary">Aplicar</button>
@@ -2291,8 +2456,52 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     { id: 'maximalista', label: 'Maximalista' },
     { id: 'clasico', label: 'Clásico' },
     { id: 'arial', label: 'Arial' },
-    { id: 'rejilla2026', label: 'Rejilla 2026' }
+    { id: 'rejilla2026', label: 'Rejilla 2026' },
+    { id: 'accesible', label: 'Lectura accesible' },
+    { id: 'personalizado', label: 'Mi estilo', own: true }
   ];
+  var FONTS = {
+    sistema: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
+    serif: 'Georgia, "Iowan Old Style", "Times New Roman", serif',
+    arial: 'Arial, Helvetica, sans-serif',
+    verdana: 'Verdana, Geneva, Tahoma, sans-serif',
+    times: '"Times New Roman", Times, serif',
+    mono: 'ui-monospace, Menlo, Consolas, monospace'
+  };
+  var CUSTOM_DEFAULTS = { font: 'serif', titleFont: 'sistema', titleColor: '#0b3a5e', accent: '#0b6a8f', paper: '#ffffff', size: 16, leading: 1.6, measure: 62, glosas: true };
+  var CUSTOM_KEY = 'drafty.miEstilo';
+
+  function loadCustom() {
+    var saved = {};
+    try { saved = JSON.parse(localStorage.getItem(CUSTOM_KEY) || '{}') || {}; } catch (error) { saved = {}; }
+    var custom = {};
+    Object.keys(CUSTOM_DEFAULTS).forEach(function (key) {
+      var value = saved[key];
+      var valid = typeof value === typeof CUSTOM_DEFAULTS[key] &&
+        (key !== 'font' && key !== 'titleFont' || Object.prototype.hasOwnProperty.call(FONTS, value)) &&
+        (typeof value !== 'string' || key === 'font' || key === 'titleFont' || /^#[0-9a-f]{6}$/i.test(value));
+      custom[key] = valid ? value : CUSTOM_DEFAULTS[key];
+    });
+    return custom;
+  }
+
+  function saveCustom() {
+    try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(state.custom)); } catch (error) { /* sin almacenamiento, el estilo dura lo que la página */ }
+  }
+
+  // Contraste entre dos colores #rrggbb, según la fórmula de WCAG.
+  function contrast(a, b) {
+    function luminance(hex) {
+      var channels = [1, 3, 5].map(function (i) {
+        var c = parseInt(hex.slice(i, i + 2), 16) / 255;
+        return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+      });
+      return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+    }
+    var la = luminance(a);
+    var lb = luminance(b);
+    return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+  }
 
   var CASES = {
     ejemplo: { title: 'Escrito de demanda', sub: 'Caso ficticio para demostración', section: 'Hechos' },
@@ -2301,7 +2510,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
   var currentCase = CASES[window.drafty.caseId] || CASES.ejemplo;
 
   // Estado de la presentación. Nunca se escribe en el borrador.
-  var state = { style: 'editorial', chronologyAfter: null, proposal: null, title: currentCase.title, grid: false };
+  var state = { style: 'editorial', chronologyAfter: null, proposal: null, title: currentCase.title, grid: false, custom: null };
 
   var doc = document.getElementById('pres-document');
   var styleSelect = document.getElementById('pres-style');
@@ -2562,6 +2771,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     }
 
     doc.className = 'sheet style-' + state.style + (state.grid ? ' show-grid' : '');
+    applyCustom();
     doc.textContent = '';
     doc.appendChild(el('p', 'doc-kicker', 'Borrador de trabajo'));
     doc.appendChild(el('h3', '', state.title.trim() || currentCase.title));
@@ -2651,7 +2861,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     var request = {
       text: draft.text,
       sourceIds: draft.sources.map(function (source) { return source.id; }),
-      styles: STYLES.map(function (style) { return style.id; }),
+      styles: STYLES.filter(function (style) { return !style.own; }).map(function (style) { return style.id; }),
       paragraphCount: splitParagraphs(draft.text).length
     };
     if (request.paragraphCount === 0) {
@@ -2697,8 +2907,65 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
 
   styleSelect.addEventListener('change', function () {
     state.style = styleSelect.value;
+    if (state.style === 'personalizado') { customPanel.open = true; }
     render();
   });
+  // ---- «Mi estilo»: el usuario define su propio estilo de documento ----
+
+  var customPanel = document.getElementById('pres-custom');
+  var customInputs = Array.prototype.slice.call(customPanel.querySelectorAll('[data-custom]'));
+  var customWarning = document.getElementById('pres-c-warning');
+
+  function applyCustom() {
+    var own = state.style === 'personalizado';
+    var c = state.custom;
+    var vars = {
+      '--p-font': FONTS[c.font], '--p-title-font': FONTS[c.titleFont], '--p-title-color': c.titleColor,
+      '--p-accent': c.accent, '--p-paper': c.paper, '--p-size': c.size + 'px',
+      '--p-leading': String(c.leading), '--p-measure': c.measure + 'ch'
+    };
+    Object.keys(vars).forEach(function (name) {
+      if (own) { doc.style.setProperty(name, vars[name]); } else { doc.style.removeProperty(name); }
+    });
+    doc.classList.toggle('no-glosas', own && !c.glosas);
+  }
+
+  function syncCustomControls() {
+    var c = state.custom;
+    customInputs.forEach(function (input) {
+      var key = input.getAttribute('data-custom');
+      if (input.type === 'checkbox') { input.checked = Boolean(c[key]); } else { input.value = String(c[key]); }
+    });
+    document.getElementById('pres-c-size-out').textContent = c.size + ' px';
+    document.getElementById('pres-c-leading-out').textContent = Number(c.leading).toFixed(1);
+    document.getElementById('pres-c-measure-out').textContent = c.measure + ' caracteres';
+    var warnings = [];
+    if (contrast(c.titleColor, c.paper) < 4.5) { warnings.push('El color de los títulos contrasta poco con el papel.'); }
+    if (contrast(c.accent, c.paper) < 4.5) { warnings.push('El color de acento contrasta poco con el papel.'); }
+    if (contrast('#1b1b1b', c.paper) < 7) { warnings.push('El papel es demasiado oscuro para el texto.'); }
+    customWarning.textContent = warnings.join(' ');
+  }
+
+  state.custom = loadCustom();
+  customInputs.forEach(function (input) {
+    input.addEventListener('input', function () {
+      var key = input.getAttribute('data-custom');
+      state.custom[key] = input.type === 'checkbox' ? input.checked : (input.type === 'range' ? Number(input.value) : input.value);
+      // Tocar cualquier control cambia la hoja a «Mi estilo».
+      state.style = 'personalizado';
+      saveCustom();
+      syncCustomControls();
+      render();
+    });
+  });
+  document.getElementById('pres-c-reset').addEventListener('click', function () {
+    state.custom = JSON.parse(JSON.stringify(CUSTOM_DEFAULTS));
+    saveCustom();
+    syncCustomControls();
+    render();
+  });
+  syncCustomControls();
+
   document.getElementById('pres-grid').addEventListener('change', function (event) {
     state.grid = event.target.checked;
     render();

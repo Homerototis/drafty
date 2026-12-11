@@ -114,11 +114,45 @@ const server = http.createServer((req, res) => {
     await page.selectOption('#pres-style', id);
     ok('3: estilo ' + id, await page.$eval('#pres-document', (e, id) => e.classList.contains('style-' + id), id));
   }
+  // Estilo de lectura accesible
+  await page.selectOption('#pres-style', 'accesible');
+  ok('accesible: letra grande sin serifa, interlineado y espaciado amplios', await page.$eval('#pres-document p.para', e => { const c = getComputedStyle(e); const size = parseFloat(c.fontSize); return size >= 18 && parseFloat(c.lineHeight) / size >= 1.5 && parseFloat(c.letterSpacing) > 0 && parseFloat(c.wordSpacing) > 0 && /Verdana|Tahoma|Arial/.test(c.fontFamily) && c.textAlign !== 'justify'; }));
+  ok('accesible: separación entre párrafos de dos líneas o más', await page.$eval('#pres-document .row', e => parseFloat(getComputedStyle(e).marginBottom) >= 2 * parseFloat(getComputedStyle(e).fontSize) - 1));
+  ok('accesible: papel crema y texto con contraste alto', await page.$eval('#pres-document', e => getComputedStyle(e).backgroundColor === 'rgb(251, 245, 230)' && getComputedStyle(e).color === 'rgb(31, 31, 31)'));
+  ok('accesible: la nota tiene un área de clic de 24 px o más', await page.$eval('#pres-document .note-ref', e => { const r = e.getBoundingClientRect(); return r.width >= 24 && r.height >= 24; }));
+  ok('accesible: la glosa va debajo del párrafo, en una sola columna', await page.evaluate(() => { const r = document.querySelector('#pres-document .row'); return r.querySelector('.row-glosas').getBoundingClientRect().top >= r.querySelector('p.para').getBoundingClientRect().bottom; }));
+  ok('accesible: títulos sin mayúsculas forzadas', await page.$eval('#pres-document h4', e => getComputedStyle(e).textTransform === 'none'));
+
+  // «Mi estilo»
+  await page.click('#pres-custom summary');
+  await page.$eval('#pres-c-titleColor', e => { e.value = '#7a1f5c'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  ok('mi estilo: tocar un control cambia la hoja a «Mi estilo»', await page.evaluate(() => document.getElementById('pres-style').value === 'personalizado' && document.getElementById('pres-document').classList.contains('style-personalizado')));
+  ok('mi estilo: cambia el color de los títulos', await page.$eval('#pres-document h3', e => getComputedStyle(e).color) === 'rgb(122, 31, 92)');
+  await page.selectOption('#pres-c-font', 'verdana');
+  await page.selectOption('#pres-c-titleFont', 'times');
+  ok('mi estilo: cambia la letra del texto y la de los títulos', await page.evaluate(() => /^Verdana/.test(getComputedStyle(document.querySelector('#pres-document p.para')).fontFamily) && /Times New Roman/.test(getComputedStyle(document.querySelector('#pres-document h3')).fontFamily)));
+  await page.$eval('#pres-c-size', e => { e.value = '20'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.$eval('#pres-c-measure', e => { e.value = '44'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  ok('mi estilo: cambia el tamaño y el ancho de columna', await page.$eval('#pres-document p.para', e => getComputedStyle(e).fontSize === '20px' && e.getBoundingClientRect().width <= 44 * 20 * 0.75) && (await page.$eval('#pres-c-size-out', e => e.textContent)) === '20 px');
+  await page.uncheck('#pres-c-glosas');
+  ok('mi estilo: se pueden quitar las glosas', await page.$$eval('#pres-document .row-glosas', n => n.every(x => getComputedStyle(x).display === 'none')));
+  await page.$eval('#pres-c-titleColor', e => { e.value = '#f4f4a0'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  ok('mi estilo: avisa si el color contrasta poco', (await page.$eval('#pres-c-warning', e => e.textContent)).includes('títulos contrasta poco'));
+  await page.$eval('#pres-c-titleColor', e => { e.value = '#7a1f5c'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.reload();
+  const afterReload = await draftValue();
+  ok('mi estilo: se conserva al recargar', await page.evaluate(() => { const c = JSON.parse(localStorage.getItem('drafty.miEstilo') || '{}'); return c.titleColor === '#7a1f5c' && c.font === 'verdana' && document.getElementById('pres-c-font').value === 'verdana' && document.getElementById('pres-style').value === 'editorial'; }));
+  await page.click('#pres-custom summary');
+  await page.click('#pres-c-reset');
+  ok('mi estilo: se puede restablecer', await page.$eval('#pres-c-titleColor', e => e.value) === '#0b3a5e');
+  await page.selectOption('#pres-style', 'editorial');
+  await page.click('#pres-chrono-toggle');
+  await page.selectOption('#pres-chrono-after', '0');
   await page.check('#pres-grid');
   ok('3: la rejilla se puede mostrar', await page.$eval('#pres-document', e => e.classList.contains('show-grid') && getComputedStyle(e).backgroundImage.includes('gradient')));
   await page.uncheck('#pres-grid');
   ok('3: la hoja tiene proporción de página carta', await page.$eval('#pres-document', e => { const r = e.getBoundingClientRect(); return r.width <= 816 && r.height >= 1056; }));
-  ok('3: el borrador no cambia con la presentación', (await draftValue()) === beforeChrono);
+  ok('3: el borrador no cambia con la presentación', beforeChrono.includes('[[acuse-1]] Sigo escribiendo.') && (await draftValue()) === afterReload);
 
   // 4. Impresión
   await page.emulateMedia({ media: 'print' });
@@ -280,7 +314,7 @@ const server = http.createServer((req, res) => {
   mode = 'valid';
   await page.click('#pres-suggest');
   await page.waitForSelector('#pres-proposal:not([hidden])');
-  ok('8: petición con las claves del contrato', JSON.stringify(Object.keys(lastRequest)) === '["text","sourceIds","styles","paragraphCount"]' && lastRequest.paragraphCount === 3 && lastRequest.text === start && JSON.stringify(lastRequest.styles) === '["editorial","maximalista","clasico","arial","rejilla2026"]', lastRequest);
+  ok('8: petición con las claves del contrato', JSON.stringify(Object.keys(lastRequest)) === '["text","sourceIds","styles","paragraphCount"]' && lastRequest.paragraphCount === 3 && lastRequest.text === start && JSON.stringify(lastRequest.styles) === '["editorial","maximalista","clasico","arial","rejilla2026","accesible"]', lastRequest);
   ok('8: muestra la propuesta sin aplicarla', (await page.$eval('#pres-proposal-text', e => e.textContent)) === 'Propuesta: estilo Clásico, con la cronología después del párrafo 2.' && await page.$('#pres-chronology') === null && await page.$eval('#pres-document', e => e.classList.contains('style-editorial')));
   await page.screenshot({ path: path.join(OUT, 'web-proposal.png') });
   await page.click('#pres-proposal-apply');
