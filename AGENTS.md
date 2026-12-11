@@ -160,7 +160,7 @@ Modelo B:
 
 ## Ramas y entregas
 
-El punto de partida es la punta de `main` en el remoto al minuto 0. Las ramas de trabajo salen de ahí. Entre el minuto 0 y la primera entrega, el integrador solo publica en `main` cambios de este documento.
+El punto de partida es la punta de `main` en el remoto al minuto 0. Las ramas de trabajo salen de ahí. Entre el minuto 0 y la primera entrega, el integrador solo publica en `main` cambios de este documento y de la versión web (`index.html` y `pruebas/`), nunca de `Sources/` ni de `Package.swift`.
 
 ### Arranque de cada agente
 
