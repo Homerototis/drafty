@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drafty · editor jurídico con fuentes a la vista</title>
+
+<!--
+  VERSIÓN WEB DE DRAFTY. La versión principal es la app para Mac, en Sources/.
+  Este archivo es del integrador y sigue el mismo contrato de datos que
+  DraftyCore: token [[id]], IDs de las fuentes y numeración de notas.
+-->
+
+<!-- ESTILOS:INICIO · pantalla e impresión · versión web -->
+<style>
+  /* Base mínima del esqueleto. */
+  body { margin: 0; font-family: system-ui, sans-serif; line-height: 1.5; }
+  header { padding: 12px 20px; border-bottom: 1px solid #ccc; }
+  header h1 { margin: 0; font-size: 1.1rem; }
+  main { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 20px; }
+  #presentation-pane { grid-column: 1 / -1; border-top: 1px solid #ccc; padding-top: 12px; }
+  #draft { width: 100%; min-height: 260px; box-sizing: border-box; font: inherit; }
+  .source { border: 1px solid #ccc; padding: 8px 12px; margin-bottom: 8px; }
+  .source.is-focused { outline: 3px solid #b8860b; }
+</style>
+<!-- ESTILOS:FIN -->
+
+</head>
+<body>
+
+<header>
+  <h1>Drafty</h1>
+</header>
+
+<main id="app">
+
+<!-- EDITOR:INICIO · marcado · versión web -->
+<section id="editor-pane" aria-label="Borrador">
+  <h2>Borrador</h2>
+  <textarea id="draft" spellcheck="true">PRIMERO. El 6 de mayo la autoridad requirió a mi representada para que, en un plazo de tres días hábiles, exhibiera el documento que acredita su personalidad. [[oficio-1]]
+
+SEGUNDO. La respuesta al requerimiento se presentó dentro del plazo concedido.
+
+TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al estimar que no constaba en el expediente. [[resolucion-1]]</textarea>
+</section>
+
+<aside id="source-pane" aria-label="Fuentes">
+  <h2>Fuentes</h2>
+  <article class="source" id="oficio-1" data-page="1" tabindex="-1">
+    <h3 class="source-title">Oficio de requerimiento · anexo 1</h3>
+    <p class="source-excerpt">Oficio del 6 de mayo. Se requiere a la promovente para que, en un plazo de tres días hábiles, exhiba el documento que acredite su personalidad.</p>
+  </article>
+  <article class="source" id="acuse-1" data-page="1" tabindex="-1">
+    <h3 class="source-title">Acuse de recepción · anexo 2</h3>
+    <p class="source-excerpt">Recibido el 9 de mayo. Respuesta al requerimiento.</p>
+  </article>
+  <article class="source" id="resolucion-1" data-page="2" tabindex="-1">
+    <h3 class="source-title">Resolución · anexo 3</h3>
+    <p class="source-excerpt">Resolución del 12 de mayo. Se tiene por no presentada la respuesta al requerimiento, por no constar en el expediente.</p>
+  </article>
+</aside>
+<!-- EDITOR:FIN · marcado -->
+
+<!-- ─────────────────────────────────────────────────────────── -->
+<!-- ─────────────────────────────────────────────────────────── -->
+
+<!-- PRESENTACION:INICIO · marcado · versión web -->
+<section id="presentation-pane" aria-label="Vista de demanda">
+  <h2>Vista de demanda</h2>
+  <p>Pendiente: aquí va la demanda maquetada, con notas numeradas y cronología.</p>
+</section>
+<!-- PRESENTACION:FIN · marcado -->
+
+</main>
+
+<!-- ─────────────────────────────────────────────────────────── -->
+<!-- El script EDITOR va antes que el script PRESENTACION.       -->
+<!-- ─────────────────────────────────────────────────────────── -->
+
+<!-- EDITOR:INICIO · script · versión web -->
+<script>
+(function () {
+  'use strict';
+
+  // Versión mínima del contrato. Falta Citar aquí, el cursor y el retorno.
+
+  var draft = document.getElementById('draft');
+  var sourcePane = document.getElementById('source-pane');
+
+  function readSources() {
+    var nodes = sourcePane.querySelectorAll('.source');
+    return Array.prototype.map.call(nodes, function (el) {
+      return {
+        id: el.id,
+        title: el.querySelector('.source-title').textContent.trim(),
+        page: Number(el.getAttribute('data-page')),
+        excerpt: el.querySelector('.source-excerpt').textContent.trim()
+      };
+    });
+  }
+
+  function notifyDraftChange() {
+    document.dispatchEvent(new CustomEvent('drafty:draftchange'));
+  }
+
+  function openSource(id) {
+    var target = null;
+    Array.prototype.forEach.call(sourcePane.querySelectorAll('.source'), function (el) {
+      var match = el.id === id;
+      el.classList.toggle('is-focused', match);
+      if (match) { target = el; }
+    });
+    if (!target) { return false; }
+    target.scrollIntoView({ block: 'nearest' });
+    target.focus();
+    return true;
+  }
+
+  window.drafty = {
+    getDraft: function () {
+      return { text: draft.value, sources: readSources() };
+    },
+    openSource: openSource
+  };
+
+  draft.addEventListener('input', notifyDraftChange);
+})();
+</script>
+<!-- EDITOR:FIN · script -->
+
+<!-- ─────────────────────────────────────────────────────────── -->
+<!-- ─────────────────────────────────────────────────────────── -->
+
+<!-- PRESENTACION:INICIO · script · versión web -->
+<script>
+(function () {
+  'use strict';
+
+  // Pendiente. Lee el borrador con window.drafty.getDraft(),
+  // vuelve a renderizar al recibir drafty:draftchange en document y llama a
+  // window.drafty.openSource(id) al pulsar una nota o una fila de cronología.
+})();
+</script>
+<!-- PRESENTACION:FIN · script -->
+
+</body>
+</html>

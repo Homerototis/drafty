@@ -1,6 +1,6 @@
 # Drafty · documento central de coordinación
 
-Drafty es un editor jurídico con fuentes a la vista, nativo para Mac y escrito en SwiftUI. En la demo, el abogado redacta, cita un fragmento de un acuse, vuelve a ese pasaje desde la cita y revisa una demanda maquetada con una cronología. Hay 180 minutos, cuatro agentes de código y una persona que decide.
+Drafty es un editor jurídico con fuentes a la vista. Tiene dos versiones: la app nativa para Mac, escrita en SwiftUI, que es la principal, y una versión web en un solo archivo. En la demo, el abogado redacta, cita un fragmento de un acuse, vuelve a ese pasaje desde la cita y revisa una demanda maquetada con una cronología. Hay 180 minutos, cuatro agentes de código y una persona que decide.
 
 Este archivo es la única fuente de verdad sobre el reparto, el contrato, el flujo de ramas y el estado. Codex lo carga por nombre. Claude y Gemini lo cargan a través de `CLAUDE.md` y `GEMINI.md`, que solo apuntan aquí. Muse lo lee al empezar porque su encargo se lo pide. El `README.md` es la portada para quien evalúa el repositorio y no repite el contrato.
 
@@ -23,12 +23,19 @@ Cada agente trabaja en su rama y solo dentro de sus carpetas.
 
 | Rol | Agente | Rama | Qué le pertenece | Entrega |
 | --- | --- | --- | --- | --- |
-| Integrador | Claude | `main` | `Package.swift`, `Sources/DraftyCore/`, `Sources/Drafty/App/`, `Tests/` y este documento | Fija el punto de partida, registra cambios de contrato, integra las ramas y prueba la demo completa. |
+| Integrador | Claude | `main` | `Package.swift`, `Sources/DraftyCore/`, `Sources/Drafty/App/`, `Tests/`, `index.html` y este documento | Fija el punto de partida, registra cambios de contrato, integra las ramas y prueba la demo completa. Construye la versión web. |
 | Modelo A · Editor | Codex | `drafty/editor` | `Sources/Drafty/Editor/` | Borrador, panel con las tres fuentes ficticias, botón «Citar aquí» y retorno al fragmento citado. Conserva el cursor al pulsar el botón y los identificadores de las fuentes al editar. |
 | Modelo B · Presentación | Muse | `drafty/presentacion` | `Sources/Drafty/Presentacion/` | Vista de demanda, notas numeradas y enlazadas, cronología con referencias y exportación a PDF. Incorpora la propuesta de IA si el endpoint está disponible dentro del plazo. |
-| Modelo C · Apoyo | Gemini | `drafty/apoyo` | `servidor/` | Endpoint de IA para «Sugerir presentación», publicado antes del minuto 100. Revisa las entregas de A y B contra el contrato y pasa los hallazgos al integrador. |
+| Modelo C · Apoyo | Gemini | `drafty/apoyo` | `servidor/` | Endpoint de IA para «Sugerir presentación», publicado antes del minuto 100. Revisa las entregas de A y B contra el contrato y pasa los hallazgos al integrador. Compila y abre la app en la Mac después de cada integración. |
 
 Homero decide el alcance, arranca las sesiones de Codex, Muse y Gemini, y pasa los mensajes entre los cuatro.
+
+## Dos versiones
+
+- **App para Mac.** Es la versión principal y la que se ensaya. La construyen los modelos A y B en SwiftUI. Todo lo que este documento dice sobre carpetas, `DraftyStore` y compilación se refiere a ella.
+- **Versión web.** Es `index.html`, un solo archivo sin dependencias ni compilación que se abre en cualquier navegador. La construye el integrador, que puede probarla en su propio entorno. Sirve para que quien no tenga una Mac pueda recorrer la demo.
+- Las dos siguen el mismo contrato de datos: el token `[[id]]`, los tres IDs de las fuentes, la numeración de notas, los hechos de la cronología y el endpoint de IA. Si cambia una regla, cambia en las dos, y el integrador lo anota en «Cambios de contrato».
+- Si el tiempo aprieta, manda la app para Mac. El integrador no retrasa una integración por avanzar la versión web.
 
 ## Reglas de trabajo
 
@@ -62,6 +69,7 @@ Que la app sea ligera en RAM es una meta del producto, no un detalle de pulido.
 | `Sources/Drafty/Editor/` | Modelo A | `EditorPane` y `SourcePane`. |
 | `Sources/Drafty/Presentacion/` | Modelo B | `PresentationPane` y lo que necesite para la demanda, la cronología y el PDF. |
 | `servidor/` | Modelo C | `sugerir.js`, el endpoint de IA. |
+| `index.html` | Integrador | La versión web completa. |
 
 El esqueleto ya trae una versión mínima de cada vista: se puede escribir en el borrador, ver las fuentes y abrir una fuente desde la lista de notas. Cada dueño sustituye la suya por la completa. `RootView` espera que existan `EditorPane`, `SourcePane` y `PresentationPane`, sin parámetros; esos tres nombres no cambian.
 
@@ -235,6 +243,8 @@ git merge --no-ff origin/drafty/apoyo
 git push origin main
 ```
 
+El integrador trabaja en un entorno Linux: ahí corre las pruebas del núcleo, pero no puede compilar la interfaz SwiftUI. Por eso, después de cada `git push origin main`, el Modelo C trae `main` en la Mac, ejecuta `swift build` y `swift run Drafty`, y confirma al integrador que la app compila y abre. Hasta esa confirmación, la integración no se da por buena.
+
 Como cada rama toca carpetas distintas, Git no debería marcar conflictos. Si marca uno, el integrador revisa ambos cambios, conserva las carpetas acordadas, completa el merge y prueba la ruta de cita antes de seguir. Después de cada integración, los agentes traen `main` a su rama con `git merge origin/main` antes de continuar. `main` es siempre la versión que se va a ensayar.
 
 ## Cronograma de 180 minutos
@@ -269,6 +279,7 @@ Respuesta → { style, chronologyAfterParagraph }
 - `styles` es la lista de nombres de estilo que ofrece la presentación. El Modelo B decide cuáles son y los envía. `style` es uno de esa lista.
 - `chronologyAfterParagraph` es un entero entre 0 y `paragraphCount − 1`.
 - El servidor comprueba la salida del modelo antes de responder. Si no cumple lo anterior, responde con estado 502.
+- El servidor responde con `Access-Control-Allow-Origin: *` y atiende la petición `OPTIONS` previa, porque la versión web lo llama desde el navegador.
 - La presentación comprueba la respuesta con `SuggestionResponse.isValid(for:)` antes de aplicarla. Ante cualquier otro estado, una respuesta inválida o más de 10 segundos de espera, avisa al usuario y deja disponible «Insertar cronología».
 - La dirección del endpoint vive en una sola constante dentro de `Sources/Drafty/Presentacion/`.
 - En el minuto 20, el Modelo B comprueba que la app puede llamar a `http://localhost` cuando se abre con `swift run`. Si macOS lo bloquea, avisa al integrador de inmediato.
@@ -300,10 +311,12 @@ Lee AGENTS.md y dime de qué commit partes con git rev-parse origin/main. Trabaj
 ### Modelo C
 
 ```text
-Lee AGENTS.md y dime de qué commit partes con git rev-parse origin/main. Trabaja en la rama drafty/apoyo y solo dentro de servidor/. Primero pregúntame el proveedor de IA y cómo recibirás la clave. Implementa servidor/sugerir.js según el contrato del endpoint, pruébalo con peticiones de ejemplo y publica la rama antes del minuto 100 con el resumen de cuatro datos. Cuando te avise de una entrega del editor o de la presentación, revísala como indica la sección «Revisión» y dame el informe.
+Lee AGENTS.md y dime de qué commit partes con git rev-parse origin/main. Trabaja en la rama drafty/apoyo y solo dentro de servidor/. Primero pregúntame el proveedor de IA y cómo recibirás la clave. Implementa servidor/sugerir.js según el contrato del endpoint, pruébalo con peticiones de ejemplo y publica la rama antes del minuto 100 con el resumen de cuatro datos. Cuando te avise de una entrega del editor o de la presentación, revísala como indica la sección «Revisión» y dame el informe. Cuando te avise de una integración en main, trae main, ejecuta swift build y swift run Drafty, y dime si compila y abre.
 ```
 
 ## Prueba final de la demo
+
+Se recorre en la app para Mac. La versión web pasa los pasos 1 a 4, con la impresión del navegador como salida a PDF.
 
 1. Escribe una frase en medio del borrador e inserta la cita del acuse al final de esa frase.
 2. Abre la nota en la vista de demanda y verifica que enfoca el pasaje «Recibido el 9 de mayo».
@@ -315,9 +328,10 @@ Lee AGENTS.md y dime de qué commit partes con git rev-parse origin/main. Trabaj
 
 | Punto | Estado |
 | --- | --- |
-| Plataforma | App nativa para Mac en SwiftUI. La versión web anterior queda en el historial, en el commit `4a2c9a3`. |
+| Plataforma | Dos versiones: app nativa para Mac en SwiftUI, que es la principal, y versión web en `index.html`. |
 | Núcleo `DraftyCore` | Hecho. 16 pruebas pasan con Swift 6.0 en Linux. |
-| App SwiftUI | Esqueleto escrito, todavía sin compilar en una Mac. Es lo primero que hay que comprobar. |
+| App SwiftUI | El esqueleto compila y abre la ventana en la Mac de Homero. |
+| Versión web | Esqueleto con la interfaz mínima. Pendiente de implementar. |
 | Repositorio remoto | https://github.com/Homerototis/drafty |
 | Minuto 0 | Pendiente. |
 | Editor | Versión mínima en el esqueleto. Pendiente de implementar. |
@@ -333,12 +347,13 @@ El integrador copia aquí cada entrega recibida.
 
 | Commit | Agente | Qué funciona | Cómo comprobarlo | Bloqueo o cambio de contrato |
 | --- | --- | --- | --- | --- |
-| `f811c04` | Claude | Esqueleto web, ya retirado. | — | Sustituido por la base SwiftUI. |
-| «Base SwiftUI» | Claude | Núcleo con el contrato en código y sus pruebas. Esqueleto de la app con las tres columnas. | `swift test` y `swift run Drafty`. | La app aún no se ha compilado en una Mac. |
+| `f811c04` | Claude | Esqueleto web: las tres fuentes y la interfaz mínima `window.drafty`. | Abrir `index.html` y ejecutar `drafty.getDraft()` en la consola. | Ninguno. |
+| «Base SwiftUI» | Claude | Núcleo con el contrato en código y sus pruebas. Esqueleto de la app con las tres columnas. | `swift test` y `swift run Drafty`. | Ninguno. Homero la compiló y abrió en su Mac. |
 
 ## Cambios de contrato
 
 | Commit | Cambio |
 | --- | --- |
 | «Reparto: Muse en presentación y Gemini de apoyo» | Muse asume el Modelo B. Gemini pasa a Modelo C, con la carpeta `servidor/` y la revisión de entregas. Se añade el contrato del endpoint de IA. |
-| «Base SwiftUI» | La app pasa de un `index.html` a un paquete de Swift para Mac. `window.drafty` se convierte en `DraftyStore`, el evento `drafty:draftchange` desaparece porque SwiftUI observa `store.text`, y el reparto va por carpetas en lugar de bloques. El token, los IDs de las fuentes y el contrato del endpoint no cambian. Se añade la meta de memoria. |
+| «Base SwiftUI» | La versión principal pasa a ser un paquete de Swift para Mac. En ella, `window.drafty` se convierte en `DraftyStore`, el evento `drafty:draftchange` desaparece porque SwiftUI observa `store.text`, y el reparto va por carpetas en lugar de bloques. El token, los IDs de las fuentes y el contrato del endpoint no cambian. Se añade la meta de memoria. |
+| «Dos versiones» | Se conserva la versión web en `index.html`, a cargo del integrador. El endpoint vuelve a responder con cabeceras para el navegador. El Modelo C confirma en la Mac cada integración. |
