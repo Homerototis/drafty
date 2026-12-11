@@ -70,6 +70,7 @@ const server = http.createServer((req, res) => {
   ok('inicial: dos notas en orden', JSON.stringify(await page.$$eval('.note-ref', b => b.map(x => x.textContent + ':' + x.dataset.sourceId))) === '["1:oficio-1","2:resolucion-1"]');
   ok('inicial: lista de notas con título y página', (await page.$$eval('ol.notes:not(.pruebas) li button', b => b.map(x => x.textContent))).join('|') === 'Oficio de requerimiento · anexo 1, p. 1.|Resolución · anexo 3, p. 2.');
   ok('inicial: sin cronología', await page.$('#pres-chronology') === null);
+  ok('rubro: un caso sin datos de juzgado no muestra rubro', await page.evaluate(() => !document.querySelector('#pres-document .doc-rubro')));
   ok('pruebas: en el caso de ejemplo salen las tres fuentes, citadas o no', await page.evaluate(() => { const items = [...document.querySelectorAll('#pres-document ol.pruebas li')].map(x => x.textContent); return items.length === 3 && items[1].includes('Acuse de recepción · anexo 2.') && items[1].includes('Todavía no se cita en el escrito.') && items[0].includes('Se relaciona con el párrafo 1.'); }));
   ok('inicial: propuesta y selector de párrafo ocultos de verdad', await page.evaluate(() => ['pres-proposal', 'pres-chrono-where'].every(id => getComputedStyle(document.getElementById(id)).display === 'none')));
   ok('inicial: la llamada de nota va pegada al texto', await page.$eval('#pres-document p.para', e => e.textContent.endsWith('personalidad.1')));
@@ -431,6 +432,15 @@ const server = http.createServer((req, res) => {
   libre.on('pageerror', e => errors.push(String(e)));
   await libre.goto(BASE + '?caso=libre');
   ok('libre: abre sin borrador, sin fuentes y sin leyenda de caso ficticio', await libre.evaluate(() => window.drafty.caseId === 'libre' && document.getElementById('draft').value === '' && window.drafty.getDraft().sources.length === 0 && !document.querySelector('#pres-document .sheet-sub') && document.querySelector('#pres-document h3').textContent === 'Demanda oral mercantil'));
+  ok('rubro: el escrito en blanco propone juzgado y vía, y se ve en la primera página', await libre.evaluate(() => { const r = document.querySelector('#pres-document .lamina .doc-rubro'); return !!r && r.querySelector('.rubro-juzgado').textContent === 'C. Juez de Distrito en Materia Mercantil en la Ciudad de México, en turno' && r.querySelector('.rubro-datos').textContent === 'JuicioOral mercantil' && r.closest('.lamina').classList.contains('lamina-portada'); }));
+  await libre.click('#pres-header summary');
+  await libre.fill('#pres-h-actor', 'Persona Actora');
+  await libre.fill('#pres-h-defendant', 'Sociedad Demandada, S. de R.L. de C.V.');
+  await libre.fill('#pres-h-file', '123/2026');
+  ok('rubro: partes y expediente entran al escribirlos', (await libre.$eval('#pres-document .rubro-datos', e => e.textContent)) === 'JuicioOral mercantilExpediente123/2026ActorPersona ActoraDemandadaSociedad Demandada, S. de R.L. de C.V.');
+  await libre.fill('#pres-h-court', 'C. Juez Primero de lo Mercantil');
+  ok('rubro: el juzgado se puede cambiar', (await libre.$eval('#pres-document .rubro-juzgado', e => e.textContent)) === 'C. Juez Primero de lo Mercantil');
+  await libre.click('#pres-header summary');
   await libre.click('#draft');
   await libre.keyboard.type('## Resumen');
   await libre.keyboard.press('Enter'); await libre.keyboard.press('Enter');

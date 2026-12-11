@@ -1733,6 +1733,17 @@
   .sheet .is-agent-stats button.cifra-fuente { margin-left: 0; }
   .style-casa .is-agent-stats button.cifra-fuente { margin-left: auto; }
 
+  /* Rubro del escrito: juicio, partes y juzgado al que se dirige. */
+  .custom-grid label.header-wide { grid-column: 1 / -1; }
+  .custom-grid input[type=text] { width: 100%; }
+  .sheet .doc-rubro { margin: 0 0 32px; }
+  .sheet .rubro-datos { display: grid; grid-template-columns: auto auto; gap: 2px 14px; width: fit-content; max-width: 100%; margin: 0 0 20px auto; font-size: 0.86em; line-height: 1.45; }
+  .sheet .rubro-datos dt { font-weight: 700; font-size: 0.82em; letter-spacing: 0.08em; text-transform: uppercase; align-self: center; }
+  .sheet .rubro-datos dd { margin: 0; }
+  .sheet .rubro-juzgado { max-width: 54ch; margin: 0; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; line-height: 1.4; }
+  .style-accesible .rubro-juzgado, .style-accesible .rubro-datos dt { letter-spacing: inherit; text-transform: none; }
+  .style-casa .rubro-juzgado { font: 700 1.05em/1.35 "Helvetica Neue", Helvetica, Arial, sans-serif; color: #0b0b0b; }
+
   /* Lista de pruebas: todas las fuentes, con un botón para quitar cada una. */
   .sheet ol.pruebas li { position: relative; padding-right: 76px; }
   .sheet button.prueba-quitar { position: absolute; top: 0; right: 0; padding: 2px 8px; border: 1px solid #9aa7b4; border-radius: 3px; background: #fff; color: #333; font: 600 11px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -2008,6 +2019,26 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     <button type="button" id="pres-suggest">Sugerir infografía</button>
     <button type="button" id="pres-print" class="primary">Guardar como PDF</button>
   </div>
+  <details id="pres-header" class="custom-style">
+    <summary>Encabezado: juzgado, juicio y partes</summary>
+    <div class="custom-grid">
+      <label class="header-wide">Juzgado o autoridad a la que se dirige
+        <input type="text" id="pres-h-court" data-header="court" maxlength="200">
+      </label>
+      <label>Juicio o vía
+        <input type="text" id="pres-h-proceeding" data-header="proceeding" maxlength="80">
+      </label>
+      <label>Expediente
+        <input type="text" id="pres-h-file" data-header="file" maxlength="60" placeholder="Si ya tiene número">
+      </label>
+      <label>Parte actora
+        <input type="text" id="pres-h-actor" data-header="actor" maxlength="120">
+      </label>
+      <label>Parte demandada
+        <input type="text" id="pres-h-defendant" data-header="defendant" maxlength="160">
+      </label>
+    </div>
+  </details>
   <details id="pres-custom" class="custom-style">
     <summary>Mi estilo: tipografía, colores y medidas</summary>
     <div class="custom-grid">
@@ -2867,8 +2898,10 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
 
   var CASES = {
     ejemplo: { title: 'Escrito de demanda', sub: 'Caso ficticio para demostración', section: 'Hechos' },
-    adeudo: { title: 'Demanda oral mercantil', sub: 'Caso ficticio para demostración. Las partes y las cantidades son inventadas.', section: 'Hechos' },
-    libre: { title: 'Demanda oral mercantil', sub: '', section: '' },
+    adeudo: { title: 'Demanda oral mercantil', sub: 'Caso ficticio para demostración. Las partes y las cantidades son inventadas.', section: 'Hechos',
+      header: { court: 'C. Juez de Distrito en Materia Mercantil en la Ciudad de México, en turno', proceeding: 'Oral mercantil', actor: 'Consultora Ejemplo, S.C.', defendant: 'Empresa Ejemplo, S.A. de C.V.', file: '' } },
+    libre: { title: 'Demanda oral mercantil', sub: '', section: '',
+      header: { court: 'C. Juez de Distrito en Materia Mercantil en la Ciudad de México, en turno', proceeding: 'Oral mercantil', actor: '', defendant: '', file: '' } },
     cna: { title: 'Desahogo de requerimiento de información', sub: 'Caso de demostración. El club y el requerimiento son ficticios.', section: 'Respuesta' }
   };
   var currentCase = CASES[window.drafty.caseId] || CASES.ejemplo;
@@ -2888,7 +2921,9 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
   var pageRule = document.createElement('style');
   pageRule.id = 'pres-page-size';
   document.head.appendChild(pageRule);
-  var state = { style: initialStyle, chronologyAfter: null, proposal: null, title: currentCase.title, grid: false, custom: null, format: 'carta', pullQuote: null, exhibitTitle: '', agentStats: [], chart: null, excludedProofs: {} };
+  var state = { style: initialStyle, chronologyAfter: null, proposal: null, title: currentCase.title, grid: false, custom: null, format: 'carta', pullQuote: null, exhibitTitle: '', agentStats: [], chart: null, excludedProofs: {},
+    header: { court: '', proceeding: '', actor: '', defendant: '', file: '' } };
+  Object.keys(currentCase.header || {}).forEach(function (key) { state.header[key] = currentCase.header[key]; });
   var cuadroCount = 0;
 
   var doc = document.getElementById('pres-document');
@@ -3460,7 +3495,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     var title = state.title.trim() || currentCase.title;
     var visible = function (node) { return node && getComputedStyle(node).display !== 'none'; };
     var pick = function (selector) { return doc.querySelector(':scope > ' + selector); };
-    var front = [pick('.doc-cover'), pick('.doc-kicker'), pick('h3'), pick('.sheet-sub')].filter(Boolean);
+    var front = [pick('.doc-cover'), pick('.doc-kicker'), pick('h3'), pick('.sheet-sub'), pick('.doc-rubro')].filter(Boolean);
     var index = pick('.doc-index');
     var flow = Array.prototype.slice.call(body.children);
     var notesHeading = pick('.notes-heading');
@@ -3475,8 +3510,11 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     }
     var first = newSlide('lamina-portada');
     front.forEach(function (node) { first.appendChild(node); });
-    if (visible(index)) { newSlide('lamina-indice').appendChild(index); } else if (index) { first.appendChild(index); }
-    var current = newSlide();
+    // En una presentación, la portada y el índice son láminas propias. En
+    // Carta y Oficio el escrito empieza en la primera página, bajo el rubro.
+    var separate = state.format === 'presentacion';
+    if (visible(index) && separate) { newSlide('lamina-indice').appendChild(index); } else if (index) { first.appendChild(index); }
+    var current = separate ? newSlide() : first;
     // Todo lo que va después del cuerpo (pruebas, fuentes citadas) también se pagina.
     var tail = Array.prototype.filter.call(doc.children, function (node) {
       return node !== body && node !== index && node !== oldFooter && front.indexOf(node) === -1 && !node.classList.contains('lamina');
@@ -3529,6 +3567,23 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     doc.appendChild(el('p', 'doc-kicker', 'Borrador de trabajo'));
     doc.appendChild(el('h3', '', state.title.trim() || currentCase.title));
     if (currentCase.sub) { doc.appendChild(el('p', 'sheet-sub', currentCase.sub)); }
+
+    // Rubro: a quién se dirige el escrito, en qué juicio y entre qué partes.
+    var header = state.header;
+    var headerRows = [['Juicio', header.proceeding], ['Expediente', header.file], ['Actor', header.actor], ['Demandada', header.defendant]].filter(function (row) { return row[1].trim(); });
+    if (headerRows.length || header.court.trim()) {
+      var rubro = el('div', 'doc-rubro');
+      if (headerRows.length) {
+        var data = el('dl', 'rubro-datos');
+        headerRows.forEach(function (row) {
+          data.appendChild(el('dt', '', row[0]));
+          data.appendChild(el('dd', '', row[1].trim()));
+        });
+        rubro.appendChild(data);
+      }
+      if (header.court.trim()) { rubro.appendChild(el('p', 'rubro-juzgado', header.court.trim())); }
+      doc.appendChild(rubro);
+    }
 
     // El índice se arma solo, con la sección, los títulos del borrador, el cuadro y las fuentes.
     var index = el('nav', 'doc-index');
@@ -3870,6 +3925,14 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
   document.getElementById('pres-grid').addEventListener('change', function (event) {
     state.grid = event.target.checked;
     render();
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('#pres-header [data-header]'), function (input) {
+    var key = input.getAttribute('data-header');
+    input.value = state.header[key];
+    input.addEventListener('input', function () {
+      state.header[key] = input.value;
+      render();
+    });
   });
   titleInput.value = state.title;
   titleInput.addEventListener('input', function () {
