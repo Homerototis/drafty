@@ -10,7 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const BASE = 'file://' + path.resolve(__dirname, '..', 'index.html');
-const URL = BASE + '?caso=ejemplo';
+const URL = BASE + '?caso=ejemplo&estilo=editorial';
 const DOCX = path.resolve(__dirname, '..', 'ejemplos', 'requerimiento-simulado.docx');
 const OUT = fs.mkdtempSync(path.join(os.tmpdir(), 'drafty-web-'));
 let failed = 0;
@@ -227,7 +227,7 @@ const server = http.createServer((req, res) => {
   // 6d. Caso del requerimiento: documentos completos, procesados y citados desde el lector
   const cna = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   cna.on('pageerror', e => errors.push(String(e)));
-  await cna.goto(BASE);
+  await cna.goto(BASE + '?estilo=editorial');
   ok('caso: por defecto abre el del requerimiento, sin fuentes', await cna.evaluate(() => window.drafty.caseId === 'cna' && window.drafty.getDraft().sources.length === 0 && window.drafty.getDocuments().length === 0 && document.getElementById('draft').value.startsWith('PRIMERO. Club Deportivo Ejemplo')));
   ok('caso: título propio y caja de texto', await cna.evaluate(() => document.querySelector('#pres-document h3').textContent === 'Desahogo de requerimiento de información' && document.querySelectorAll('#pres-document .caja').length === 1 && document.getElementById('pres-chrono-toggle').disabled));
   ok('caso: cifras destacadas con su explicación', await cna.evaluate(() => { const c = document.querySelectorAll('#pres-document .cifra'); return c.length === 2 && c[0].querySelector('.cifra-numero').textContent === '10' && c[1].querySelector('.cifra-numero').textContent === '10 días' && c[1].querySelector('.cifra-texto').textContent === 'hábiles tiene el club para responder' && parseFloat(getComputedStyle(c[0].querySelector('.cifra-numero')).fontSize) >= 2.4 * parseFloat(getComputedStyle(c[0]).fontSize); }));
@@ -303,6 +303,32 @@ const server = http.createServer((req, res) => {
   await cna.close();
   mode = 'valid';
 
+  // 6e. Estilo de la casa: predeterminado, con índice automático, columnas y espacio para imágenes
+  const casa = await browser.newPage({ viewport: { width: 1500, height: 1000 } });
+  casa.on('pageerror', e => errors.push(String(e)));
+  await casa.goto(BASE);
+  ok('casa: es el estilo predeterminado', await casa.evaluate(() => document.getElementById('pres-style').value === 'casa' && document.getElementById('pres-document').classList.contains('style-casa')));
+  await casa.$eval('#draft', e => { e.focus(); e.setSelectionRange(e.value.length, e.value.length); });
+  await casa.keyboard.press('Enter'); await casa.keyboard.press('Enter');
+  await casa.keyboard.type('## Documentos que se acompañan');
+  await casa.keyboard.press('Enter'); await casa.keyboard.press('Enter');
+  await casa.keyboard.type('![Organigrama del club]');
+  ok('casa: el índice se crea solo con la sección y los títulos', (await casa.$$eval('.doc-index-label', n => n.map(x => x.textContent))).join(' | ') === 'Respuesta | Documentos que se acompañan' && await casa.$eval('.doc-index', e => getComputedStyle(e).display !== 'none'));
+  await casa.click('.doc-index-item:last-child .doc-index-link');
+  ok('casa: el índice lleva a su apartado', await casa.evaluate(() => document.activeElement.textContent === 'Documentos que se acompañan'));
+  ok('casa: titular con serifa en negrita y texto fino sin serifa', await casa.evaluate(() => { const h = getComputedStyle(document.querySelector('#pres-document h3')); const p = getComputedStyle(document.querySelector('#pres-document p.para')); return Number(h.fontWeight) >= 700 && /Georgia/.test(h.fontFamily) && parseFloat(h.fontSize) >= 3 * parseFloat(p.fontSize) && Number(p.fontWeight) <= 300 && /Helvetica|Arial/.test(p.fontFamily); }));
+  ok('casa: columna de texto estrecha y nada queda recortado', await casa.evaluate(() => { const sheet = document.getElementById('pres-document').getBoundingClientRect(); const p = document.querySelector('#pres-document p.para'); const last = document.querySelector('#pres-document .doc-footer').getBoundingClientRect(); return p.getBoundingClientRect().width <= 54 * 14 * 0.62 && last.bottom <= sheet.bottom + 1 && [...document.querySelectorAll('#pres-document .row')].every(r => r.getBoundingClientRect().right <= sheet.right + 1); }));
+  ok('casa: espacio para imagen con su pie', await casa.evaluate(() => { const f = document.querySelector('#pres-document figure.imagen'); return !!f && f.querySelector('figcaption').textContent === 'Organigrama del club' && f.querySelector('.imagen-marco').getBoundingClientRect().height > 80; }));
+  ok('casa: portada y pie con el título', await casa.evaluate(() => getComputedStyle(document.querySelector('.doc-cover')).display === 'block' && document.querySelector('.doc-footer').textContent === 'Drafty · Desahogo de requerimiento de información'));
+  await casa.selectOption('#pres-style', 'clasico');
+  ok('casa: los demás estilos no muestran índice ni portada', await casa.evaluate(() => getComputedStyle(document.querySelector('.doc-index')).display === 'none' && getComputedStyle(document.querySelector('.doc-cover')).display === 'none'));
+  await casa.selectOption('#pres-style', 'casa');
+  await casa.evaluate(() => { window.drafty.addDocument({ title: 'Aviso de inicio', text: 'AVISO publicado el 14 de septiembre de 2026.', origin: 'web', url: 'https://example.org' }); });
+  await casa.click('#pres-chrono-toggle');
+  await casa.waitForTimeout(200);
+  await (await casa.$('#pres-document')).screenshot({ path: path.join(OUT, 'web-casa.png') });
+  await casa.close();
+
   // 7. Borrador vacío
   await page.$eval('#draft', e => { e.focus(); e.select(); });
   await page.keyboard.press('Backspace');
@@ -316,7 +342,7 @@ const server = http.createServer((req, res) => {
   mode = 'valid';
   await page.click('#pres-suggest');
   await page.waitForSelector('#pres-proposal:not([hidden])');
-  ok('8: petición con las claves del contrato', JSON.stringify(Object.keys(lastRequest)) === '["text","sourceIds","styles","paragraphCount"]' && lastRequest.paragraphCount === 3 && lastRequest.text === start && JSON.stringify(lastRequest.styles) === '["editorial","maximalista","clasico","arial","rejilla2026","accesible"]', lastRequest);
+  ok('8: petición con las claves del contrato', JSON.stringify(Object.keys(lastRequest)) === '["text","sourceIds","styles","paragraphCount"]' && lastRequest.paragraphCount === 3 && lastRequest.text === start && JSON.stringify(lastRequest.styles) === '["casa","editorial","maximalista","clasico","arial","rejilla2026","accesible"]', lastRequest);
   ok('8: muestra la propuesta sin aplicarla', (await page.$eval('#pres-proposal-text', e => e.textContent)) === 'Propuesta: estilo Clásico, con la cronología después del párrafo 2.' && await page.$('#pres-chronology') === null && await page.$eval('#pres-document', e => e.classList.contains('style-editorial')));
   await page.screenshot({ path: path.join(OUT, 'web-proposal.png') });
   await page.click('#pres-proposal-apply');

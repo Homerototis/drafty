@@ -19,7 +19,7 @@ Este archivo es la única fuente de verdad sobre el reparto, el contrato, el flu
 
 ## Situación actual
 
-Actualizado por el integrador en el minuto 150 (21:16 UTC). Si tu copia de este documento no trae esta sección con esta hora, está atrasada: ejecuta `git fetch origin` y `git merge origin/main` antes de seguir.
+Actualizado por el integrador en el minuto 165 (21:31 UTC). Si tu copia de este documento no trae esta sección con esta hora, está atrasada: ejecuta `git fetch origin` y `git merge origin/main` antes de seguir.
 
 - **Integrado en `main`:** el editor de Codex, la presentación de Muse y el servidor de Gemini. La app compila y abre en macOS.
 - **Foco de la última hora: la versión web**, que es la que Homero está probando en vivo. Tres trabajos en paralelo, cada uno en su parte de `index.html` o fuera de él:
@@ -74,6 +74,7 @@ La referencia son los informes de las grandes consultoras, como los de McKinsey.
 - **Cuadros.** La cronología va como cuadro, con etiqueta («Cuadro 1»), título y línea de fuente, y solo con filetes horizontales.
 - **Jerarquía sobria.** Rótulos pequeños en versalitas, un título grande, dos familias tipográficas como máximo y un solo color de acento.
 - **Entradas de párrafo.** «PRIMERO.», «SEGUNDO.» y similares se destacan como rótulo al inicio del párrafo.
+- **Estilo de la casa.** Es el estilo predeterminado de la versión web (`casa`). Toma como referencia un informe de consultoría que aportó Homero: portada de formas geométricas en azul rey, azul claro, turquesa y magenta; titular enorme con serifa y en negrita, con la primera línea en azul; texto fino sin serifa en columna estrecha; índice que se arma solo con la sección, los títulos del borrador, el cuadro y las fuentes; cita destacada a gran tamaño; cifras grandes; rótulo del cuadro en pastilla; y pie con el título. Un párrafo `![descripción]` reserva el espacio de una imagen con su pie. Se imprime apaisado. Usa tipografías del sistema y dibujos hechos con CSS: no copia la marca, las tipografías ni las ilustraciones de la referencia.
 - **Lectura accesible.** La versión web tiene un estilo `accesible` para personas con dislexia, baja visión o dificultades de atención. Sigue la guía de estilo de la British Dyslexia Association y el criterio 1.4.12 de WCAG: letra sin serifa de 18 px, interlineado de 1,8, separación de dos líneas entre párrafos, más aire entre letras y palabras, líneas de 60 caracteres como máximo, papel crema, sin cursivas ni mayúsculas forzadas, una sola columna y notas con un área de clic de 28 px. No es una certificación: es un estilo construido con esas pautas.
 - **Mi estilo.** El usuario define su propio estilo desde un menú: letra del texto y de los títulos, color de títulos, de acento y de papel, tamaño, interlineado, ancho de columna y glosas. El menú avisa si un color contrasta poco con el papel y guarda el estilo en el navegador.
 
@@ -423,7 +424,7 @@ Se recorre en la app para Mac. La versión web pasa los pasos 1 a 4, con la impr
 | Plataforma | Dos versiones: app nativa para Mac en SwiftUI, que es la principal, y versión web en `index.html`. |
 | Núcleo `DraftyCore` | Hecho. 16 pruebas pasan con Swift 6.0 en Linux. |
 | App SwiftUI | El esqueleto compila y abre la ventana en la Mac de Homero. |
-| Versión web | Completa: documentos enteros que se procesan al subirlos y se citan desde un lector, algo de Markdown, siete estilos (cinco de rejilla, uno de lectura accesible y uno definido por el usuario), interfaz con Carbon, hoja carta y rejilla visible. Pasa `pruebas/web-demo.js` (112 comprobaciones). Falta probar el servidor con una credencial real. |
+| Versión web | Completa: documentos enteros que se procesan al subirlos y se citan desde un lector, algo de Markdown, cifras destacadas, espacio para imágenes, índice automático y ocho estilos (el de la casa, cinco de rejilla, uno de lectura accesible y uno definido por el usuario), con interfaz Carbon. Pasa `pruebas/web-demo.js` (123 comprobaciones). Falta probar el servidor con una credencial real. |
 | Repositorio remoto | https://github.com/Homerototis/drafty |
 | Minuto 0 | 11 de diciembre, 18:46 UTC. El minuto 115 cae a las 20:41 UTC y el 180 a las 21:46 UTC. |
 | Editor | Entregado por Codex e integrado en `main` (`84597a6`). Compila en macOS junto con la presentación, según el informe de Gemini. Falta el recorrido manual de citar con el cursor. |
