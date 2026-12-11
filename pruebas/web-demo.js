@@ -420,6 +420,25 @@ const server = http.createServer((req, res) => {
   await bars.close();
   mode = 'valid';
 
+  // 6h. Escrito en blanco: se pega un escrito propio, con sus títulos
+  const libre = await browser.newPage({ viewport: { width: 1500, height: 1200 } });
+  libre.on('pageerror', e => errors.push(String(e)));
+  await libre.goto(BASE + '?caso=libre');
+  ok('libre: abre sin borrador, sin fuentes y sin leyenda de caso ficticio', await libre.evaluate(() => window.drafty.caseId === 'libre' && document.getElementById('draft').value === '' && window.drafty.getDraft().sources.length === 0 && !document.querySelector('#pres-document .sheet-sub') && document.querySelector('#pres-document h3').textContent === 'Demanda oral mercantil'));
+  await libre.click('#draft');
+  await libre.keyboard.type('## Resumen');
+  await libre.keyboard.press('Enter'); await libre.keyboard.press('Enter');
+  await libre.keyboard.type('Presté servicios de consultoría. Los honorarios pactados son de USD 3,000.00 mensuales.');
+  await libre.keyboard.press('Enter'); await libre.keyboard.press('Enter');
+  await libre.keyboard.type('HECHOS');
+  await libre.keyboard.press('Enter'); await libre.keyboard.press('Enter');
+  await libre.keyboard.type('Noveno. Emití los comprobantes de junio a septiembre.');
+  await libre.keyboard.press('Enter'); await libre.keyboard.press('Enter');
+  await libre.keyboard.type('## Derecho');
+  ok('libre: los títulos del escrito forman el índice, también los escritos en mayúsculas', (await libre.$$eval('.doc-index-label', n => n.map(x => x.textContent))).join(' | ') === 'Resumen | HECHOS | Derecho', await libre.$$eval('.doc-index-label', n => n.map(x => x.textContent)));
+  ok('libre: no se antepone un rótulo de sección ajeno', await libre.evaluate(() => !document.querySelector('#pres-document .lamina > h4, #pres-document .doc-body > h4')));
+  await libre.close();
+
   // 7. Borrador vacío
   await page.$eval('#draft', e => { e.focus(); e.select(); });
   await page.keyboard.press('Backspace');

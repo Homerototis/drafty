@@ -22,7 +22,7 @@ Este archivo es la única fuente de verdad sobre el reparto, el contrato, el flu
 Actualizado por el integrador a las 22:15 UTC (16:15 en México).
 
 - **`main` está congelada en la versión de la demo.** No se integra ninguna rama más. Solo entran correcciones que el ensayo exija.
-- **Recorrido de la demo: la versión web, y solo ella.** La dirección fijada es `index.html?caso=cna`, abierta desde el disco, con el documento `ejemplos/requerimiento-simulado.docx` cargado desde la computadora. Los pasos están en el `README.md`. No se usa Google Drive ni internet en vivo.
+- **Recorrido de la demo: la versión web, y solo ella.** Para el video, Homero decidió usar una demanda mercantil real, cargada en vivo en `index.html?caso=libre`, que abre en blanco. El recorrido reproducible para quien evalúe sigue siendo `index.html?caso=cna`, con `ejemplos/requerimiento-simulado.docx`; sus pasos están en el `README.md`.
 - **La app para Mac es respaldo**, no segundo recorrido. Compila y abre, pero trabaja con el caso de ejemplo y no tiene las novedades de la versión web.
 - **IA:** el director editorial (`POST /plan`) respondió con una credencial real en la prueba de Homero. El resumen de documentos (`POST /procesar`) no se ha confirmado con credencial real. Si la IA falla en el ensayo, se corta del guion y queda la vía manual; no se depura a última hora.
 - **No se afirma en la demo:** el justificado completo de la app para Mac, que no funciona en SwiftUI, ni la cifra de memoria, que no se ha medido.
@@ -68,6 +68,7 @@ La referencia son los informes de las grandes consultoras, como los de McKinsey.
 - **Glosas.** La fuente citada aparece al margen, junto al párrafo que la usa: número, título, página y un extracto breve. Si no hay ancho, baja debajo del párrafo.
 - **Cajas de texto.** Un párrafo del borrador que empieza con `> ` se maqueta como caja destacada. El borrador conserva el `> `.
 - **Cifras destacadas.** Un párrafo cuyas líneas tienen la forma `! cifra | explicación` se maqueta como una fila de números grandes con su texto debajo.
+- **Títulos en mayúsculas.** Un renglón suelto, corto y todo en mayúsculas se trata como título, para que un escrito pegado tal cual forme su índice. Si el escrito abre con un título propio, no se antepone el rótulo de sección del caso.
 - **Algo de Markdown.** La versión web lee en el borrador un subconjunto: títulos con `#`, `##` o `###`, listas con `- ` o `1. `, `**negritas**` y `*cursivas*`. No lee tablas, enlaces ni imágenes. `DraftyCore` y la app todavía no lo interpretan.
 - **Cuadros.** La cronología va como cuadro, con etiqueta («Cuadro 1»), título y línea de fuente, y solo con filetes horizontales.
 - **Jerarquía sobria.** Rótulos pequeños en versalitas, un título grande, dos familias tipográficas como máximo y un solo color de acento.
@@ -521,7 +522,7 @@ El revisor por visión, un segundo pase del modelo sobre las páginas ya dibujad
 | Plataforma | Dos versiones: app nativa para Mac en SwiftUI, que es la principal, y versión web en `index.html`. |
 | Núcleo `DraftyCore` | Hecho, con `LayoutPlan` v1 y su validador. 19 pruebas pasan con Swift 6.0 en Linux. |
 | App SwiftUI | El esqueleto compila y abre la ventana en la Mac de Homero. |
-| Versión web | Completa: documentos enteros que se procesan al subirlos y se citan desde un lector, algo de Markdown, cifras destacadas, espacio para imágenes, índice automático y ocho estilos (el de la casa, cinco de rejilla, uno de lectura accesible y uno definido por el usuario), con interfaz Carbon. Pasa `pruebas/web-demo.js` (147 comprobaciones). Incluye el director editorial, los tres formatos y la línea de tiempo. Falta probar el servidor con una credencial real. |
+| Versión web | Completa: documentos enteros que se procesan al subirlos y se citan desde un lector, algo de Markdown, cifras destacadas, espacio para imágenes, índice automático y ocho estilos (el de la casa, cinco de rejilla, uno de lectura accesible y uno definido por el usuario), con interfaz Carbon. Pasa `pruebas/web-demo.js` (150 comprobaciones). Incluye el director editorial, los tres formatos y la línea de tiempo. Falta probar el servidor con una credencial real. |
 | Repositorio remoto | https://github.com/Homerototis/drafty |
 | Minuto 0 | 11 de diciembre, 18:46 UTC. El minuto 115 cae a las 20:41 UTC y el 180 a las 21:46 UTC. |
 | Editor | Entregado por Codex e integrado en `main` (`84597a6`). Compila en macOS junto con la presentación, según el informe de Gemini. Falta el recorrido manual de citar con el cursor. |
@@ -545,7 +546,7 @@ El integrador copia aquí cada entrega recibida.
 | `fbfde4f` | Gemini | `servidor/sugerir.js`: `POST /sugerir` sobre la API de Anthropic, con validación, CORS y corte a los 9 segundos. | Definir la credencial, `node servidor/sugerir.js` y pulsar «Sugerir presentación». | Ninguno. Solo probado contra un servidor simulado y sin credencial. |
 | `993f590` | Codex | Diseño de la versión web: interfaz con los tokens de Carbon en tema claro y oscuro, cinco estilos de documento con su rejilla, hoja carta e impresión. | `node pruebas/web-demo.js` (98 comprobaciones), o abrir `index.html`, cambiar de estilo y marcar «Rejilla». | Ninguno. Solo cambió el bloque `ESTILOS`. |
 | `d9a9108` | Gemini | Ruta `POST /procesar` en `servidor/sugerir.js`: resumen y fecha del documento, con la misma credencial, modelo, corte y cabeceras que `/sugerir`. | Arrancar el servidor con la credencial y añadir un documento en la versión web: la tarjeta pasa a decir «Resumen del agente». | Ninguno. Probado de punta a punta con la página contra un modelo simulado; falta una credencial real. |
-| «Versión web: estilo de lectura accesible y menú Mi estilo» | Claude | Sexto estilo, de lectura accesible, y un menú para definir un estilo propio. | `node pruebas/web-demo.js` (147 comprobaciones). | Ninguno. |
+| «Versión web: estilo de lectura accesible y menú Mi estilo» | Claude | Sexto estilo, de lectura accesible, y un menú para definir un estilo propio. | `node pruebas/web-demo.js` (150 comprobaciones). | Ninguno. |
 
 ## Cambios de contrato
 

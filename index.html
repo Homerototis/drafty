@@ -1882,6 +1882,7 @@
       <option value="cna">Respuesta a un requerimiento</option>
       <option value="adeudo">Demanda mercantil por honorarios</option>
       <option value="ejemplo">Ejemplo: oficio y acuse</option>
+      <option value="libre">Escrito en blanco</option>
     </select>
   </label>
 </header>
@@ -2098,14 +2099,14 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     'CUARTO. Por lo anterior, se reclama en la vía oral mercantil el pago del saldo y de los intereses que se sigan generando.'
   ].join('\n\n');
   var requestedCase = new URLSearchParams(location.search).get('caso');
-  var caseId = requestedCase === 'ejemplo' || requestedCase === 'adeudo' ? requestedCase : 'cna';
+  var caseId = requestedCase === 'ejemplo' || requestedCase === 'adeudo' || requestedCase === 'libre' ? requestedCase : 'cna';
   casePicker.value = caseId;
   casePicker.addEventListener('change', function () {
     location.search = '?caso=' + casePicker.value;
   });
   if (caseId !== 'ejemplo') {
     // Estos casos empiezan sin fuentes: se añaden en vivo desde sus tres orígenes.
-    draft.value = caseId === 'adeudo' ? ADEUDO_DRAFT : CNA_DRAFT;
+    draft.value = caseId === 'adeudo' ? ADEUDO_DRAFT : (caseId === 'libre' ? '' : CNA_DRAFT);
     sourceList.textContent = '';
     var empty = document.createElement('p');
     empty.className = 'sources-empty';
@@ -2783,6 +2784,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
   var CASES = {
     ejemplo: { title: 'Escrito de demanda', sub: 'Caso ficticio para demostración', section: 'Hechos' },
     adeudo: { title: 'Demanda oral mercantil', sub: 'Caso ficticio para demostración. Las partes y las cantidades son inventadas.', section: 'Hechos' },
+    libre: { title: 'Demanda oral mercantil', sub: '', section: '' },
     cna: { title: 'Desahogo de requerimiento de información', sub: 'Caso de demostración. El club y el requerimiento son ficticios.', section: 'Respuesta' }
   };
   var currentCase = CASES[window.drafty.caseId] || CASES.ejemplo;
@@ -2882,6 +2884,12 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
       var heading = lines.length === 1 ? /^(#{1,3})[ \t]+(.+)$/.exec(raw) : null;
       if (heading) {
         return { type: 'heading', level: heading[1].length, segments: scan(heading[2], cited), cited: cited };
+      }
+      // Un renglón suelto, corto y todo en mayúsculas también es un título.
+      var capsTitle = lines.length === 1 && raw.length <= 90 && /[A-ZÁÉÍÓÚÜÑ]{3}/.test(raw) && raw === raw.toUpperCase() &&
+        !/^[>!]/.test(raw) && raw.indexOf('[[') === -1 && !/\d{3}/.test(raw);
+      if (capsTitle) {
+        return { type: 'heading', level: 2, segments: scan(raw.replace(/[.:]$/, ''), cited), cited: cited };
       }
       // Espacio para una imagen: «![descripción]».
       var image = lines.length === 1 ? /^!\[([^\]]*)\](?:\([^)]*\))?$/.exec(raw.trim()) : null;
@@ -3397,7 +3405,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     doc.appendChild(cover);
     doc.appendChild(el('p', 'doc-kicker', 'Borrador de trabajo'));
     doc.appendChild(el('h3', '', state.title.trim() || currentCase.title));
-    doc.appendChild(el('p', 'sheet-sub', currentCase.sub));
+    if (currentCase.sub) { doc.appendChild(el('p', 'sheet-sub', currentCase.sub)); }
 
     // El índice se arma solo, con la sección, los títulos del borrador, el cuadro y las fuentes.
     var index = el('nav', 'doc-index');
@@ -3425,9 +3433,13 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     cuadroCount = 0;
     var body = el('div', 'doc-body');
     doc.appendChild(body);
-    var section = el('h4', '', currentCase.section);
-    body.appendChild(section);
-    addEntry(section, currentCase.section, 1);
+    // Si el escrito abre con su propio título, no se antepone el rótulo del caso.
+    var ownHeading = view.paragraphs.length > 0 && view.paragraphs[0].type === 'heading';
+    if (currentCase.section && !ownHeading) {
+      var section = el('h4', '', currentCase.section);
+      body.appendChild(section);
+      addEntry(section, currentCase.section, 1);
+    }
 
     if (count === 0) {
       body.appendChild(el('p', 'empty', 'El borrador está vacío.'));

@@ -50,6 +50,8 @@ Carga el caso de un club ficticio que responde un requerimiento de información,
 
 Para ver la gráfica de barras hay un segundo caso, `index.html?caso=adeudo`, con cantidades inventadas. También necesita el servidor de IA.
 
+Para trabajar con un escrito propio está `index.html?caso=libre`: abre en blanco, sin fuentes y sin leyendas de caso ficticio. Los títulos del escrito, marcados con `##` o escritos en mayúsculas en un renglón aparte, forman el índice. La página no guarda nada de lo que se pega.
+
 La app para Mac queda como respaldo y no forma parte del recorrido. Compila y abre con `swift run Drafty`, trabaja con el caso del oficio y el acuse, y en ella hay que pulsar «Maquetar» después de citar para que la demanda se actualice.
 
 ### Lo que la demo no afirma
@@ -70,7 +72,7 @@ La app para Mac queda como respaldo y no forma parte del recorrido. Compila y ab
 - **Inteligencia artificial:** un servidor local opcional conecta con un modelo. Lee cada documento y devuelve su resumen y su fecha. Como director editorial, propone un plan de maquetación que el usuario revisa antes de aplicar: estilo, formato, una cita destacada, cifras tomadas de las fuentes y, si el escrito compara cantidades, una gráfica de barras. Sin servidor, la página avisa y todo lo demás funciona.
 - **App para Mac:** editor con cita en el cursor, vista de demanda con cinco estilos, glosas, cronología y exportación a PDF. Compila y abre en macOS. Trabaja con las tres fuentes del caso de ejemplo y todavía no tiene las novedades de la versión web.
 
-Dos pruebas automáticas acompañan al código: las del núcleo (`swift test`, 19 pruebas) y la que recorre la versión web en un navegador sin ventana (147 comprobaciones). Esta última necesita Node y Playwright:
+Dos pruebas automáticas acompañan al código: las del núcleo (`swift test`, 19 pruebas) y la que recorre la versión web en un navegador sin ventana (150 comprobaciones). Esta última necesita Node y Playwright:
 
 ```bash
 node pruebas/web-demo.js
