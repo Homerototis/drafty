@@ -353,6 +353,12 @@ function validarPeticionPlan(body) {
       return `El campo '${campo}' debe ser una lista no vacía de cadenas.`;
     }
   }
+  if (body.documents !== undefined) {
+    const validos = Array.isArray(body.documents) && body.documents.every(
+      (d) => d && typeof d.id === "string" && typeof d.title === "string" && typeof d.text === "string"
+    );
+    if (!validos) return "El campo 'documents' debe ser una lista de { id, title, text }.";
+  }
   return null;
 }
 
@@ -364,19 +370,46 @@ function construirPlan(salida, peticion) {
 
   let pullQuote = null;
   const pq = salida.pullQuote;
-  if (pq && typeof pq === "object") {
-    if (!Number.isInteger(pq.paragraph) || pq.paragraph < 0 || pq.paragraph >= total) return null;
-    if (typeof pq.quote !== "string" || pq.quote.trim().length < 20 || pq.quote.length > 320) return null;
-    if (pq.quote.includes("[[") || pq.quote.includes("]]")) return null;
+  // Una cita que no es literal nunca llega a la página: se descarta esa pieza
+  // y el resto del plan sigue siendo útil.
+  if (
+    pq && typeof pq === "object" &&
+    Number.isInteger(pq.paragraph) && pq.paragraph >= 0 && pq.paragraph < total &&
+    typeof pq.quote === "string" && pq.quote.trim().length >= 20 && pq.quote.length <= 320 &&
+    !pq.quote.includes("[[") && !pq.quote.includes("]]")
+  ) {
     const start = peticion.paragraphs[pq.paragraph].indexOf(pq.quote);
-    if (start === -1) return null; // la cita no es literal: se rechaza el plan
-    pullQuote = { paragraph: pq.paragraph, start, end: start + pq.quote.length, accentStart: null, accentEnd: null };
-    if (typeof pq.accent === "string" && pq.accent.trim()) {
-      const inside = pq.quote.indexOf(pq.accent);
-      if (inside !== -1) {
-        pullQuote.accentStart = start + inside;
-        pullQuote.accentEnd = start + inside + pq.accent.length;
+    if (start !== -1) {
+      pullQuote = { paragraph: pq.paragraph, start, end: start + pq.quote.length, accentStart: null, accentEnd: null };
+      if (typeof pq.accent === "string" && pq.accent.trim()) {
+        const inside = pq.quote.indexOf(pq.accent);
+        if (inside !== -1) {
+          pullQuote.accentStart = start + inside;
+          pullQuote.accentEnd = start + inside + pq.accent.length;
+        }
       }
+    }
+  }
+
+  // Cifras tomadas de las fuentes: cada una con su documento y sus rangos.
+  // Solo pasan las que aparecen carácter por carácter en el documento.
+  const stats = [];
+  const documentos = Array.isArray(peticion.documents) ? peticion.documents : [];
+  if (Array.isArray(salida.stats)) {
+    for (const item of salida.stats.slice(0, 3)) {
+      if (!item || typeof item.document !== "string" || typeof item.figure !== "string" || typeof item.context !== "string") continue;
+      const doc = documentos.find((d) => d.id === item.document);
+      if (!doc || !item.figure.trim() || item.figure.length > 24 || item.context.length > 180) continue;
+      const contextStart = doc.text.indexOf(item.context);
+      const inside = item.context.indexOf(item.figure);
+      if (contextStart === -1 || inside === -1) continue;
+      stats.push({
+        document: doc.id,
+        start: contextStart + inside,
+        end: contextStart + inside + item.figure.length,
+        contextStart,
+        contextEnd: contextStart + item.context.length,
+      });
     }
   }
 
@@ -392,6 +425,7 @@ function construirPlan(salida, peticion) {
     format: salida.format,
     chronologyAfterParagraph: salida.chronologyAfterParagraph,
     pullQuote,
+    stats,
     exhibitTitle,
   };
 }
@@ -400,10 +434,11 @@ async function dirigirMaquetacion(peticion) {
   const systemPrompt = [
     "Eres el director editorial de Drafty, un editor jurídico. Decides cómo maquetar un escrito; nunca lo reescribes.",
     "Responde únicamente con un objeto JSON válido, sin explicaciones, con exactamente estas claves:",
-    '{"style": "<uno de los estilos>", "format": "<uno de los formatos>", "chronologyAfterParagraph": <índice de párrafo>, "pullQuote": {"paragraph": <índice>, "quote": "<frase copiada literalmente del párrafo>", "accent": "<de 2 a 4 palabras seguidas de esa frase>"}, "exhibitTitle": "<título de hasta 100 caracteres>"}',
+    '{"style": "<uno de los estilos>", "format": "<uno de los formatos>", "chronologyAfterParagraph": <índice de párrafo>, "pullQuote": {"paragraph": <índice>, "quote": "<frase copiada literalmente del párrafo>", "accent": "<de 2 a 4 palabras seguidas de esa frase>"}, "stats": [{"document": "<id del documento>", "figure": "<cifra o plazo copiado literalmente>", "context": "<frase del documento que contiene esa cifra, copiada literalmente>"}], "exhibitTitle": "<título de hasta 100 caracteres>"}',
     "Reglas:",
     "- 'quote' debe ser una frase que aparezca carácter por carácter en el párrafo indicado, de 40 a 220 caracteres, sin corchetes dobles. Elige la que mejor resuma la posición del escrito.",
     "- 'accent' son de 2 a 4 palabras consecutivas tomadas de 'quote'.",
+    "- 'stats' son hasta 3 cifras, plazos o fechas clave tomados de los documentos fuente. 'figure' tiene 24 caracteres como máximo y 'context' 160; los dos se copian carácter por carácter del documento, y 'figure' aparece dentro de 'context'. No calcules nada: solo cita. Si no hay documentos, devuelve una lista vacía.",
     "- 'exhibitTitle' es un título para el cuadro de cronología que enuncie lo que la cronología muestra. Es una propuesta: el abogado decidirá si la acepta. No afirmes hechos que no estén en el texto.",
     "- 'chronologyAfterParagraph' es el párrafo tras el cual conviene poner la cronología.",
   ].join("\n");
@@ -414,6 +449,11 @@ async function dirigirMaquetacion(peticion) {
     "",
     "Párrafos del borrador, con su índice:",
     ...peticion.paragraphs.map((p, i) => `[${i}] ${p}`),
+    "",
+    "Documentos fuente:",
+    ...(Array.isArray(peticion.documents) && peticion.documents.length
+      ? peticion.documents.map((d) => `--- id: ${d.id} · ${d.title} ---\n${d.text}`)
+      : ["(ninguno)"]),
   ].join("\n");
 
   const texto = await llamarModelo({ system: systemPrompt, user: userPrompt });
