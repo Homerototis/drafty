@@ -22,7 +22,9 @@ Este archivo es la única fuente de verdad sobre el reparto, el contrato, el flu
 Actualizado por el integrador en el minuto 96 (20:22 UTC). Si tu copia de este documento no trae esta sección, está atrasada: ejecuta `git fetch origin` y `git merge origin/main` antes de seguir.
 
 - **Hecho:** el núcleo `DraftyCore` con sus pruebas, la versión web completa y el editor de Codex, ya integrado en `main`.
-- **Sin comprobar:** el editor se escribió en Linux y nadie lo ha compilado en una Mac. Quien ejecute `swift build` en macOS y vea un error en `Sources/Drafty/Editor/` se lo pasa al integrador tal cual, sin arreglarlo.
+- **Integrado en `main`:** el editor de Codex, la presentación de Muse y el servidor de Gemini. La app compila y abre en macOS.
+- **Decisión sobre el justificado:** queda fuera de la demo. El Modelo B retira el selector de «Justificado» y deja la alineación a la izquierda; el justificado real se pospone.
+- **Sin comprobar:** el recorrido manual de la prueba final en la app, y el endpoint con una credencial real.
 - **Prioridad 1 · Antigravity (Modelo B):** la vista de demanda de la app, en `Sources/Drafty/Presentacion/`. Es lo único que falta para recorrer la demo en la Mac. Orden: notas enlazadas, lista de notas, cronología, estilos, PDF. `index.html` es la referencia de comportamiento.
 - **Prioridad 2 · Gemini (Modelo C):** el endpoint en `servidor/sugerir.js`, con la API de Anthropic en llamada directa; los detalles están en «Servidor». MCP queda para después de la demo. Si no está publicado a las 20:45 UTC e integrado a las 20:55 UTC, la demo va sin IA.
 - **Codex (Modelo A):** no añade funciones. Queda atento a los errores de compilación o fallos del editor que le pase el integrador.
@@ -166,7 +168,7 @@ Modelo B:
 - No escribe en `store.text`. El estilo elegido y la posición de la cronología viven en el estado de la presentación, no en el borrador.
 - Toma los tres hechos de la cronología de `DemoCase.chronology`.
 - La llamada de nota va pegada a la palabra anterior: al dibujar, se descartan los espacios que haya justo antes de un token conocido. La versión web ya lo hace así.
-- Los estilos disponibles se llaman `clasico` y `moderno`, igual que en la versión web.
+- Cada versión envía al endpoint los estilos que ella ofrece, y el servidor elige uno de esa lista. La app ofrece `editorial`, `maximalista`, `clasico`, `arial` y `rejilla2026`. La versión web ofrece `editorial` y `clasico`.
 - El PDF contiene solo la demanda: el argumento, la cronología y las notas con el título y la página de cada fuente, para que la referencia siga siendo útil en papel.
 
 ## Ramas y entregas
@@ -360,9 +362,9 @@ Se recorre en la app para Mac. La versión web pasa los pasos 1 a 4, con la impr
 | Versión web | Completa: citar en el cursor, notas enlazadas, cronología, estilos, propuesta de IA con salida manual e impresión a PDF. Pasa `pruebas/web-demo.js`. Falta probar «Sugerir presentación» contra el endpoint real. |
 | Repositorio remoto | https://github.com/Homerototis/drafty |
 | Minuto 0 | 11 de diciembre, 18:46 UTC. El minuto 115 cae a las 20:41 UTC y el 180 a las 21:46 UTC. |
-| Editor | Entregado por Codex e integrado en `main` (`84597a6`). Revisado por lectura; nadie lo ha compilado todavía en una Mac. |
-| Presentación | Reasignada a Antigravity en el minuto 75, bajo supervisión del integrador. Muse no llegó a entregar. Pendiente de implementar. |
-| Endpoint de IA | Asignado al Modelo C. Proveedor decidido: API de Anthropic en llamada directa. Sin publicar todavía. |
+| Editor | Entregado por Codex e integrado en `main` (`84597a6`). Compila en macOS junto con la presentación, según el informe de Gemini. Falta el recorrido manual de citar con el cursor. |
+| Presentación | Entregada por Muse e integrada en `main` (`6559647`). Gemini la compiló y abrió en macOS. El justificado completo no funciona en SwiftUI y queda fuera de la demo. |
+| Endpoint de IA | Entregado por Gemini e integrado en `main` (`fbfde4f`). Sin credencial responde 502 con CORS, como pide el contrato. Falta probarlo con una credencial real. |
 | Memoria | Sin medir. Objetivo provisional: menos de 100 MB. |
 | Licencia | MIT. |
 | Demo integrada | Pendiente de implementar y ensayar. |
@@ -377,6 +379,8 @@ El integrador copia aquí cada entrega recibida.
 | «Base SwiftUI» | Claude | Núcleo con el contrato en código y sus pruebas. Esqueleto de la app con las tres columnas. | `swift test` y `swift run Drafty`. | Ninguno. Homero la compiló y abrió en su Mac. |
 | «Versión web completa» | Claude | La demo entera en `index.html`: citar, volver al fragmento, cronología, estilos, propuesta de IA e impresión. | `node pruebas/web-demo.js`, o abrir `index.html` y seguir la prueba final. | La propuesta de IA solo se ha probado contra un endpoint simulado. |
 | `84597a6` | Codex | Editor sobre `NSTextView`: cita en el cursor con `DraftyStore.cite`, foco de vuelta al borrador, deshacer, y panel de fuentes con «Citar aquí» y resaltado al abrir. | `swift run Drafty` en macOS: escribir con acentos y emoji, citar el acuse en distintos puntos y abrir su nota. | Escrito en Linux, sin compilar la interfaz. Pendiente de confirmación en la Mac. |
+| `6559647` | Muse | Vista de demanda con cinco estilos, glosas laterales, indicador de calor por párrafo, maquetación a petición, cronología enlazada, propuesta de IA y PDF. | `swift run Drafty`: cambiar de estilo, insertar la cronología, abrir una nota y exportar el PDF. | El justificado completo no funciona en SwiftUI. Los nombres de estilo cambian. |
+| `fbfde4f` | Gemini | `servidor/sugerir.js`: `POST /sugerir` sobre la API de Anthropic, con validación, CORS y corte a los 9 segundos. | Definir la credencial, `node servidor/sugerir.js` y pulsar «Sugerir presentación». | Ninguno. Solo probado contra un servidor simulado y sin credencial. |
 
 ## Cambios de contrato
 
@@ -387,3 +391,4 @@ El integrador copia aquí cada entrega recibida.
 | «Dos versiones» | Se conserva la versión web en `index.html`, a cargo del integrador. El endpoint vuelve a responder con cabeceras para el navegador. El Modelo C confirma en la Mac cada integración. |
 | «Reparto: Antigravity en presentación» | Antigravity sustituye a Muse como Modelo B desde el minuto 75. Trabaja en la Mac y compila la interfaz antes de entregar. El contrato no cambia. |
 | «Endpoint: API de Anthropic hoy, MCP después» | El servidor llama a la API de Anthropic sin SDK, con el modelo en `DRAFTY_MODEL`. El corte de IA pasa a las 20:55 UTC. La conexión por MCP queda descrita como siguiente paso. El contrato de `POST /sugerir` no cambia. |
+| `6559647` | Nombres de estilo: sale `moderno` y entran `editorial`, `maximalista`, `arial` y `rejilla2026`; se mantiene `clasico`. Cada versión envía su propia lista. El justificado completo queda fuera de la demo. |
