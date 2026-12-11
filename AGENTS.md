@@ -19,12 +19,12 @@ Este archivo es la única fuente de verdad sobre el reparto, el contrato, el flu
 
 ## Situación actual
 
-Actualizado por el integrador en el minuto 146 (21:12 UTC). Si tu copia de este documento no trae esta sección con esta hora, está atrasada: ejecuta `git fetch origin` y `git merge origin/main` antes de seguir.
+Actualizado por el integrador en el minuto 150 (21:16 UTC). Si tu copia de este documento no trae esta sección con esta hora, está atrasada: ejecuta `git fetch origin` y `git merge origin/main` antes de seguir.
 
 - **Integrado en `main`:** el editor de Codex, la presentación de Muse y el servidor de Gemini. La app compila y abre en macOS.
 - **Foco de la última hora: la versión web**, que es la que Homero está probando en vivo. Tres trabajos en paralelo, cada uno en su parte de `index.html` o fuera de él:
   - **Codex · diseño de la versión web. Entregado e integrado.** Rama `drafty/web-diseno`. Solo edita el interior del bloque `ESTILOS` de `index.html`. Tres metas: la interfaz con el sistema de diseño Carbon, escrito a mano con sus tokens (sin CDN, sin paquetes y sin descargar tipografías); los cinco estilos de documento como sistemas de rejilla cerrados; y la vista previa como una página carta. Detalle en «Encargos». Publica antes de las 21:30 UTC.
-  - **Gemini · agente de documentos.** Rama `drafty/apoyo`. Añade a `servidor/sugerir.js` la ruta `POST /procesar`, descrita en «Propuesta de IA». Publica antes de las 21:25 UTC.
+  - **Gemini · agente de documentos. Entregado e integrado.** Rama `drafty/apoyo`. Añade a `servidor/sugerir.js` la ruta `POST /procesar`, descrita en «Propuesta de IA». Publica antes de las 21:25 UTC.
   - **Integrador · carga de documentos.** Marcado y scripts de `index.html`: se sube el documento completo, se calcula cuántas páginas tiene y su fecha, se muestra un resumen y se cita seleccionando el pasaje en un lector.
 - **Decisión sobre el justificado:** queda fuera de la demo; alineación a la izquierda.
 - **Nombre del botón de IA:** «Sugerir infografía», no «Sugerir presentación». La ruta y el contrato no cambian.
@@ -73,6 +73,8 @@ La referencia son los informes de las grandes consultoras, como los de McKinsey.
 - **Cuadros.** La cronología va como cuadro, con etiqueta («Cuadro 1»), título y línea de fuente, y solo con filetes horizontales.
 - **Jerarquía sobria.** Rótulos pequeños en versalitas, un título grande, dos familias tipográficas como máximo y un solo color de acento.
 - **Entradas de párrafo.** «PRIMERO.», «SEGUNDO.» y similares se destacan como rótulo al inicio del párrafo.
+- **Lectura accesible.** La versión web tiene un estilo `accesible` para personas con dislexia, baja visión o dificultades de atención. Sigue la guía de estilo de la British Dyslexia Association y el criterio 1.4.12 de WCAG: letra sin serifa de 18 px, interlineado de 1,8, separación de dos líneas entre párrafos, más aire entre letras y palabras, líneas de 60 caracteres como máximo, papel crema, sin cursivas ni mayúsculas forzadas, una sola columna y notas con un área de clic de 28 px. No es una certificación: es un estilo construido con esas pautas.
+- **Mi estilo.** El usuario define su propio estilo desde un menú: letra del texto y de los títulos, color de títulos, de acento y de papel, tamaño, interlineado, ancho de columna y glosas. El menú avisa si un color contrasta poco con el papel y guarda el estilo en el navegador.
 
 La versión web ya aplica todo esto en su estilo `editorial`, y sirve de referencia visual para la app.
 
@@ -420,12 +422,12 @@ Se recorre en la app para Mac. La versión web pasa los pasos 1 a 4, con la impr
 | Plataforma | Dos versiones: app nativa para Mac en SwiftUI, que es la principal, y versión web en `index.html`. |
 | Núcleo `DraftyCore` | Hecho. 16 pruebas pasan con Swift 6.0 en Linux. |
 | App SwiftUI | El esqueleto compila y abre la ventana en la Mac de Homero. |
-| Versión web | Completa: documentos enteros que se procesan al subirlos y se citan desde un lector, cinco estilos, hoja con proporción de página y rejilla visible. Pasa `pruebas/web-demo.js` (93 comprobaciones). El diseño con Carbon está en manos de Codex y el agente de documentos en manos de Gemini. Falta probar el servidor con una credencial real. |
+| Versión web | Completa: documentos enteros que se procesan al subirlos y se citan desde un lector, algo de Markdown, siete estilos (cinco de rejilla, uno de lectura accesible y uno definido por el usuario), interfaz con Carbon, hoja carta y rejilla visible. Pasa `pruebas/web-demo.js` (112 comprobaciones). Falta probar el servidor con una credencial real. |
 | Repositorio remoto | https://github.com/Homerototis/drafty |
 | Minuto 0 | 11 de diciembre, 18:46 UTC. El minuto 115 cae a las 20:41 UTC y el 180 a las 21:46 UTC. |
 | Editor | Entregado por Codex e integrado en `main` (`84597a6`). Compila en macOS junto con la presentación, según el informe de Gemini. Falta el recorrido manual de citar con el cursor. |
 | Presentación | Entregada por Muse e integrada en `main` (`6559647`). Gemini la compiló y abrió en macOS. El justificado completo no funciona en SwiftUI y queda fuera de la demo. |
-| Endpoint de IA | Entregado por Gemini e integrado en `main` (`fbfde4f`). Sin credencial responde 502 con CORS, como pide el contrato. Falta probarlo con una credencial real. |
+| Endpoint de IA | `POST /sugerir` y `POST /procesar`, entregados por Gemini e integrados en `main`. Probados con la página contra un modelo simulado. Falta probarlos con una credencial real. |
 | Memoria | Sin medir. Objetivo provisional: menos de 100 MB. |
 | Licencia | MIT. |
 | Demo integrada | Pendiente de implementar y ensayar. |
@@ -443,6 +445,8 @@ El integrador copia aquí cada entrega recibida.
 | `6559647` | Muse | Vista de demanda con cinco estilos, glosas laterales, indicador de calor por párrafo, maquetación a petición, cronología enlazada, propuesta de IA y PDF. | `swift run Drafty`: cambiar de estilo, insertar la cronología, abrir una nota y exportar el PDF. | El justificado completo no funciona en SwiftUI. Los nombres de estilo cambian. |
 | `fbfde4f` | Gemini | `servidor/sugerir.js`: `POST /sugerir` sobre la API de Anthropic, con validación, CORS y corte a los 9 segundos. | Definir la credencial, `node servidor/sugerir.js` y pulsar «Sugerir presentación». | Ninguno. Solo probado contra un servidor simulado y sin credencial. |
 | `993f590` | Codex | Diseño de la versión web: interfaz con los tokens de Carbon en tema claro y oscuro, cinco estilos de documento con su rejilla, hoja carta e impresión. | `node pruebas/web-demo.js` (98 comprobaciones), o abrir `index.html`, cambiar de estilo y marcar «Rejilla». | Ninguno. Solo cambió el bloque `ESTILOS`. |
+| `d9a9108` | Gemini | Ruta `POST /procesar` en `servidor/sugerir.js`: resumen y fecha del documento, con la misma credencial, modelo, corte y cabeceras que `/sugerir`. | Arrancar el servidor con la credencial y añadir un documento en la versión web: la tarjeta pasa a decir «Resumen del agente». | Ninguno. Probado de punta a punta con la página contra un modelo simulado; falta una credencial real. |
+| «Versión web: estilo de lectura accesible y menú Mi estilo» | Claude | Sexto estilo, de lectura accesible, y un menú para definir un estilo propio. | `node pruebas/web-demo.js` (112 comprobaciones). | Ninguno. |
 
 ## Cambios de contrato
 
