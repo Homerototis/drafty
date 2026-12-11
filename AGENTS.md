@@ -352,7 +352,7 @@ Respuesta → { style, chronologyAfterParagraph }
 
 La idea de producto es que el usuario conecte su propio agente a Drafty por MCP, en lugar de que Drafty llame a un modelo con una clave. Drafty expondría un servidor MCP local con tres herramientas: leer el borrador, listar las fuentes y proponer una presentación. La propuesta llegaría a la misma pantalla de revisión que hoy, y el abogado la aplicaría o la descartaría igual. Así la app no guarda claves y cada usuario elige su modelo.
 
-No entra hoy porque invierte el sentido de la conexión (el modelo llama a la app, no al revés) y eso toca las dos versiones de la interfaz a menos de una hora del corte. El contrato de `POST /sugerir` no cambia: la validación y la pantalla de revisión que se construyen hoy son las que reutilizará la vía MCP.
+No entra hoy porque invierte el sentido de la conexión (el modelo llama a la app, no al revés) y eso toca las dos versiones de la interfaz a menos de una hora del corte. El contrato de `POST /sugerir` no cambia: la validación y la pantalla de revisión que se construyen hoy son las que reutilizará la vía MCP. El detalle de cómo encaja está en «Siguiente etapa: director editorial y motor de rejilla».
 
 ### Agente de documentos: `POST /procesar`
 
@@ -416,6 +416,67 @@ Se recorre en la app para Mac. La versión web pasa los pasos 1 a 4, con la impr
 3. Inserta la cronología y abre el acuse desde su fila. Si hay IA, prueba antes «Sugerir presentación» y aplica la propuesta.
 4. Exporta a PDF y comprueba que aparecen el argumento, las notas con página y la cronología.
 5. Anota la memoria que marca el Monitor de Actividad con la vista de demanda abierta.
+
+## Siguiente etapa: director editorial y motor de rejilla
+
+Esto no forma parte de la demo. Nadie lo implementa hasta que Homero abra la etapa. Queda anotado para que el diseño no se pierda.
+
+### Meta
+
+Drafty produce documentos con el nivel editorial del informe de referencia (rejilla de columnas, portadillas, citas destacadas en dos colores, cifras grandes y cuadros con título-tesis) y los exporta en tres formatos reales: Carta, Oficio y Presentación 16:9. El texto literal del abogado y la trazabilidad de las citas `[[id]]` no se tocan.
+
+### Idea central
+
+Un agente, el director editorial, lee el borrador y las fuentes y devuelve un `LayoutPlan`: un JSON que compone el documento con un conjunto cerrado de arquetipos de página y de bloque. Un motor determinista pagina y dibuja. El modelo decide; el código ejecuta. El modelo nunca escribe HTML, CSS ni PDF.
+
+### Reglas del plan
+
+- **El plan apunta, no copia.** Una cita destacada llega como «párrafo 3, caracteres 40 a 112», nunca como texto. El motor extrae el texto del borrador. Las palabras con color de acento también son rangos.
+- **Las cifras son literales y verificables.** Un callout lleva el ID de su fuente y el rango dentro de ella. El validador comprueba que el número aparece tal cual. El agente no calcula plazos ni fechas: solo cita.
+- **Decisiones y textos nuevos van por separado.** Elegir un arquetipo o una posición es maquetar y se aplica tras una revisión. Un título-tesis, un sumario o unos puntos clave son palabras que el abogado no escribió: llegan como propuestas que se aceptan una por una y, al aceptarse, pasan a formar parte del borrador.
+- **El validador vive en `DraftyCore`**, junto al de `SuggestionResponse`. Un plan que no pasa se rechaza entero y se usa el plan por defecto.
+- **El plan lleva número de versión.** La respuesta actual de `/sugerir`, `{ style, chronologyAfterParagraph }`, es su caso más simple.
+
+### Arquetipos
+
+Primera tanda, cuatro: portada, pliego narrativo con cita destacada y cifras, cuadro de línea de tiempo, y fuentes. Después: divisores de sección, apertura ejecutiva con puntos clave, pliego de impacto a dos mitades, síntesis argumental en columnas numeradas y cuadros comparativos o de barras. El arte de portadas y divisores es SVG paramétrico en la paleta del estilo, sin imágenes pesadas.
+
+Las convenciones que hoy lee la versión web (`>` para una caja, `! cifra | texto`, `![imagen]` y los títulos con `#`) son un plan escrito a mano. Se conservan como la vía manual del mismo modelo de bloques.
+
+### Formatos
+
+| Formato | Medida | Rejilla |
+| --- | --- | --- |
+| Carta | 612 × 792 pt | Columna de lectura de unos 62 caracteres más columna de glosas y cifras; cuadros a ancho completo. |
+| Oficio | Por confirmar | La misma anchura de columna que Carta; la altura extra se usa para cuadros probatorios largos y notas, sin partir tablas. |
+| Presentación 16:9 | 960 × 540 pt | Rejilla de 4 o 12 columnas; cuadros en la mitad derecha; notas sobre un filete inferior. |
+
+- La medida de Oficio está por confirmar: la propuesta usa el Legal estadounidense (612 × 1008 pt), y el oficio mexicano habitual es más corto, de 216 × 340 mm.
+- La presentación no es un reflujo del escrito. Una lámina admite mucho menos texto, así que exige resumir, y resumir es generar texto. Va al final.
+
+### Motor
+
+Un solo motor de composición para la app y para la web, de modo que el mismo documento pagine igual en todas partes. Typst es el candidato: compila igual en cualquier equipo y justifica bien, que es lo que falló en SwiftUI. La vista previa es ese mismo PDF, generado al pulsar «Maquetar». Por verificar: cómo se interceptan en ese PDF los clics de las notas para volver a la fuente. La alternativa de dos motores (CoreText en la Mac y Paged.js en la web) queda descartada mientras no haga falta, porque paginarían distinto.
+
+El revisor por visión, un segundo pase del modelo sobre las páginas ya dibujadas, queda fuera de la primera versión: viudas, huérfanas y tablas partidas se resuelven con reglas del motor.
+
+### Encaje con lo que existe
+
+- **`DraftyCore`:** el plan se compone sobre `Draft.rendered()`, por índice de párrafo y número de nota.
+- **Versión web y app:** dejan de tener cada una su maquetación; las dos muestran el resultado del mismo motor.
+- **MCP:** el `LayoutPlan` es lo que viaja. Drafty expone «leer borrador», «listar fuentes» y «proponer plan»; el agente del usuario propone, y Drafty valida y pide aprobación. `/sugerir` y MCP comparten contrato.
+- **Privacidad:** el borrador y las fuentes viajan a un modelo externo. Antes de usarlo con asuntos de clientes hay que decidir proveedor y retención de datos. La vía MCP ayuda, porque cada usuario usa su propio agente.
+
+### Fases
+
+| Fase | Qué se hace | Por qué en ese orden |
+| --- | --- | --- |
+| 0 | Llevar a `DraftyCore` los bloques, los documentos con origen y fecha de consulta, y el guardado, con casos de prueba compartidos entre Swift y la web. | Es la deuda de la demo: hoy cada versión lee el borrador de forma distinta. |
+| 1 | `LayoutPlan` v1 y su validador, alimentado a mano. | Fija el contrato antes de meter IA. |
+| 2 | Motor único con Carta y Oficio paginados. | Entrega el PDF real, que es lo que el abogado presenta. |
+| 3 | Director editorial: primero decisiones, después textos propuestos con aprobación. | El riesgo jurídico está aquí; conviene llegar con validador y motor ya probados. |
+| 4 | Servidor MCP con el mismo contrato. | Reutiliza todo lo anterior. |
+| 5 | Más cuadros, presentación 16:9, revisor por visión e ilustración generada. | Valor añadido, no base. |
 
 ## Estado
 
