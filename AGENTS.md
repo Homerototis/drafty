@@ -19,7 +19,7 @@ Este archivo es la única fuente de verdad sobre el reparto, el contrato, el flu
 
 ## Situación actual
 
-Actualizado por el integrador en el minuto 115 (20:41 UTC). Si tu copia de este documento no trae esta sección, está atrasada: ejecuta `git fetch origin` y `git merge origin/main` antes de seguir.
+Actualizado por el integrador en el minuto 122 (20:48 UTC). Si tu copia de este documento no trae esta sección, está atrasada: ejecuta `git fetch origin` y `git merge origin/main` antes de seguir.
 
 - **Hecho:** el núcleo `DraftyCore` con sus pruebas, la versión web completa y el editor de Codex, ya integrado en `main`.
 - **Integrado en `main`:** el editor de Codex, la presentación de Muse y el servidor de Gemini. La app compila y abre en macOS.
@@ -28,7 +28,7 @@ Actualizado por el integrador en el minuto 115 (20:41 UTC). Si tu copia de este 
 - **Prioridad 1 · Antigravity (Modelo B):** la vista de demanda de la app, en `Sources/Drafty/Presentacion/`. Es lo único que falta para recorrer la demo en la Mac. Orden: notas enlazadas, lista de notas, cronología, estilos, PDF. `index.html` es la referencia de comportamiento.
 - **Prioridad 2 · Gemini (Modelo C):** el endpoint en `servidor/sugerir.js`, con la API de Anthropic en llamada directa; los detalles están en «Servidor». MCP queda para después de la demo. Si no está publicado a las 20:45 UTC e integrado a las 20:55 UTC, la demo va sin IA.
 - **Codex (Modelo A):** no añade funciones. Queda atento a los errores de compilación o fallos del editor que le pase el integrador.
-- **Caso de la demo:** Homero quiere usar un aviso de inicio de investigación de la Comisión Nacional Antimonopolio, un documento de su computadora y uno de Google Drive. El caso ficticio del oficio y el acuse sigue cargado hasta tener el texto literal de esos tres documentos.
+- **Caso de la demo:** un club ficticio de la segunda división responde un requerimiento de información dentro de la investigación IO-001-2026 de la Comisión Nacional Antimonopolio. La versión web abre con ese borrador y sin fuentes; las tres se añaden en vivo: el aviso de inicio desde internet, el requerimiento simulado (`ejemplos/requerimiento-simulado.docx`) desde la computadora y una constancia profesional desde Google Drive. El caso del oficio y el acuse sigue disponible con `?caso=ejemplo`, y es el que usa la app para Mac.
 - **Plazos:** versión estable a las 21:11 UTC y fin a las 21:46 UTC. Desde las 21:11 UTC solo entran correcciones.
 
 ## Reparto
@@ -79,7 +79,8 @@ La versión web ya aplica todo esto en su estilo `editorial`, y sirve de referen
 La demo quiere mostrar que se cita igual un documento de internet, uno de la computadora y uno de Google Drive.
 
 - Cada fuente lleva un origen (`web`, `computadora`, `drive` o `ejemplo`) y, si lo tiene, el enlace al documento original. El origen se muestra en el panel de fuentes y en la lista final de fuentes citadas.
-- La versión web ya permite añadir una fuente en vivo: se elige el origen, se pega el enlace y el fragmento, o se carga un archivo de texto de la computadora. El ID se genera a partir del título y cumple `[a-z0-9-]+`.
+- La versión web ya permite añadir una fuente en vivo: se elige el origen, se pega el enlace y el fragmento, o se carga un archivo de Word (`.docx`) o de texto de la computadora. El ID se genera a partir del título y cumple `[a-z0-9-]+`.
+- Los datos personales de terceros no entran en el repositorio, que es público. Una fuente con datos de una persona real se añade en vivo durante la demo y no se deja precargada.
 - Una fuente puede traer fecha y hecho; con ellos entra en la cronología.
 - En la app para Mac esto todavía no existe. `Source` y `DraftyStore` son del integrador; el panel para añadir fuentes es del Modelo A.
 - El texto de un documento real se copia literal. Nadie redacta de memoria el contenido de un documento oficial.
@@ -108,6 +109,7 @@ Que la app sea ligera en RAM es una meta del producto, no un detalle de pulido.
 | `servidor/` | Modelo C | `sugerir.js`, el endpoint de IA. |
 | `index.html` | Integrador | La versión web completa. |
 | `pruebas/` | Integrador | `web-demo.js`, que recorre la prueba final sobre la versión web en un navegador sin ventana. |
+| `ejemplos/` | Integrador | `requerimiento-simulado.docx`, un requerimiento de información ficticio y marcado como tal, para probar la carga desde la computadora. |
 
 El esqueleto ya trae una versión mínima de cada vista: se puede escribir en el borrador, ver las fuentes y abrir una fuente desde la lista de notas. Cada dueño sustituye la suya por la completa. `RootView` espera que existan `EditorPane`, `SourcePane` y `PresentationPane`, sin parámetros; esos tres nombres no cambian.
 
@@ -383,7 +385,7 @@ Se recorre en la app para Mac. La versión web pasa los pasos 1 a 4, con la impr
 | Plataforma | Dos versiones: app nativa para Mac en SwiftUI, que es la principal, y versión web en `index.html`. |
 | Núcleo `DraftyCore` | Hecho. 16 pruebas pasan con Swift 6.0 en Linux. |
 | App SwiftUI | El esqueleto compila y abre la ventana en la Mac de Homero. |
-| Versión web | Completa, con el estilo editorial (glosas, cajas de texto, cuadros) y con fuentes de tres orígenes que se añaden en vivo. Pasa `pruebas/web-demo.js` (71 comprobaciones). Falta probar «Sugerir presentación» contra el endpoint real. |
+| Versión web | Completa, con el estilo editorial (glosas, cajas de texto, cuadros), el caso del requerimiento y fuentes de tres orígenes que se añaden en vivo, también desde un Word. Pasa `pruebas/web-demo.js` (80 comprobaciones). Falta probar «Sugerir presentación» contra el endpoint real. |
 | Repositorio remoto | https://github.com/Homerototis/drafty |
 | Minuto 0 | 11 de diciembre, 18:46 UTC. El minuto 115 cae a las 20:41 UTC y el 180 a las 21:46 UTC. |
 | Editor | Entregado por Codex e integrado en `main` (`84597a6`). Compila en macOS junto con la presentación, según el informe de Gemini. Falta el recorrido manual de citar con el cursor. |

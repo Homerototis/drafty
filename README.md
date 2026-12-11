@@ -39,7 +39,7 @@ También se puede abrir `Package.swift` con Xcode y ejecutar el esquema `Drafty`
 
 ## Estado
 
-- **Versión web:** permite recorrer la demo completa: citar en el cursor, volver al fragmento desde la nota, insertar la cronología, cambiar de estilo e imprimir a PDF. El estilo editorial lleva glosas al margen, cajas de texto y cuadros. Se pueden añadir fuentes en vivo desde internet, desde la computadora o desde Google Drive, cada una con su origen y su enlace. «Sugerir presentación» necesita el servidor de IA en marcha; sin él, la página avisa y deja la cronología manual.
+- **Versión web:** permite recorrer la demo completa: citar en el cursor, volver al fragmento desde la nota, insertar la cronología, cambiar de estilo e imprimir a PDF. El estilo editorial lleva glosas al margen, cajas de texto y cuadros. Se pueden añadir fuentes en vivo desde internet, desde la computadora (Word o texto) o desde Google Drive, cada una con su origen y su enlace. Abre con el caso de un club ficticio que responde un requerimiento de información; `ejemplos/requerimiento-simulado.docx` es un requerimiento inventado, marcado como simulado, para probar la carga. «Sugerir presentación» necesita el servidor de IA en marcha; sin él, la página avisa y deja la cronología manual.
 - **App para Mac:** editor con cita en el cursor, vista de demanda con cinco estilos, glosas, cronología y exportación a PDF. Compila y abre en macOS. Todavía trabaja con las tres fuentes del caso de ejemplo.
 
 La versión web tiene una prueba automática que recorre la demo en un navegador sin ventana. Necesita Node y Playwright:

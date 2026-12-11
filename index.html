@@ -61,6 +61,7 @@
   }
   .app-header h1 { margin: 0; font-size: 1.05rem; font-weight: 600; }
   .app-header p { margin: 0; color: var(--muted); font-size: 0.85rem; }
+  .case-picker { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--muted); }
 
   #app {
     flex: 1;
@@ -103,12 +104,13 @@
   }
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
   @media (prefers-color-scheme: dark) { button.primary { color: #00213f; } }
-  select {
+  select, .pres-toolbar input[type=text] {
     padding: 4px 8px;
     border: 1px solid var(--line);
     border-radius: 7px;
     background: var(--panel);
   }
+  .pres-toolbar input[type=text] { width: 17em; max-width: 100%; }
 
   /* Editor */
   #draft {
@@ -151,7 +153,8 @@
     font-weight: 600;
     letter-spacing: 0.02em;
   }
-  .source-excerpt { margin: 0 0 10px; overflow-wrap: anywhere; }
+  .source-excerpt { margin: 0 0 10px; max-height: 11em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .sources-empty { margin: 0 0 10px; color: var(--muted); font-size: 0.9rem; }
 
   .add-source { margin-top: 6px; padding: 10px 14px; border: 1px dashed var(--line); border-radius: var(--radius); }
   .add-source summary { cursor: pointer; font-weight: 600; font-size: 0.9rem; }
@@ -352,7 +355,13 @@
 
 <header class="app-header">
   <h1>Drafty</h1>
-  <p>Editor jurídico con fuentes a la vista · versión web · caso ficticio</p>
+  <p>Editor jurídico con fuentes a la vista · versión web</p>
+  <label class="case-picker">Caso
+    <select id="ed-case">
+      <option value="cna">Respuesta a un requerimiento</option>
+      <option value="ejemplo">Ejemplo: oficio y acuse</option>
+    </select>
+  </label>
 </header>
 
 <main id="app">
@@ -395,8 +404,8 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
           <option value="drive">Google Drive</option>
         </select>
       </label>
-      <label id="ed-add-file-label" hidden>Archivo de texto de mi computadora
-        <input type="file" id="ed-add-file" accept=".txt,.md,.csv,text/plain,text/markdown">
+      <label id="ed-add-file-label" hidden>Archivo de mi computadora (Word o texto)
+        <input type="file" id="ed-add-file" accept=".docx,.txt,.md,.csv,text/plain,text/markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
       </label>
       <label>Título
         <input type="text" id="ed-add-title" maxlength="140" required>
@@ -429,6 +438,9 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
 <section id="presentation-pane" class="pane" aria-label="Vista de demanda">
   <h2>Vista de demanda</h2>
   <div class="pres-toolbar">
+    <label>Título
+      <input type="text" id="pres-title" maxlength="120">
+    </label>
     <label>Estilo
       <select id="pres-style">
         <option value="editorial">Editorial</option>
@@ -467,11 +479,94 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     computadora: 'Mi computadora',
     drive: 'Google Drive'
   };
-  var MAX_EXCERPT = 1200;
+  var MAX_EXCERPT = 2500;
+  var CNA_DRAFT = [
+    'PRIMERO. Club Deportivo Ejemplo, A.C., equipo de la segunda división, comparece en el expediente IO-001-2026 para responder el requerimiento de información que le fue notificado.',
+    '> Idea central: el club responde con información general sobre su participación en el mercado y acompaña los documentos que la sustentan.',
+    'SEGUNDO. El requerimiento se emitió dentro de la investigación cuyo inicio hizo público la Autoridad Investigadora.',
+    'TERCERO. En respuesta a la pregunta 2, el club informa que participa en competiciones profesionales desde la temporada 2019-2020 y que siempre lo ha hecho en la segunda división.',
+    'CUARTO. En respuesta a la pregunta 7, sus ingresos provienen, en orden de importancia, de patrocinios locales, de la taquilla y de la transferencia de jugadores. El club no recibe ingresos por derechos de transmisión.',
+    'QUINTO. Se autoriza para oír y recibir notificaciones al licenciado en Derecho cuya constancia de situación profesional se acompaña.'
+  ].join('\n\n');
 
   var draft = document.getElementById('draft');
   var sourcePane = document.getElementById('source-pane');
   var sourceList = document.getElementById('ed-sources');
+  var casePicker = document.getElementById('ed-case');
+
+  // El caso se elige con ?caso=cna o ?caso=ejemplo. Por defecto, el del requerimiento.
+  var caseId = new URLSearchParams(location.search).get('caso') === 'ejemplo' ? 'ejemplo' : 'cna';
+  casePicker.value = caseId;
+  casePicker.addEventListener('change', function () {
+    location.search = '?caso=' + casePicker.value;
+  });
+  if (caseId === 'cna') {
+    // Este caso empieza sin fuentes: se añaden en vivo desde sus tres orígenes.
+    draft.value = CNA_DRAFT;
+    sourceList.textContent = '';
+    var empty = document.createElement('p');
+    empty.className = 'sources-empty';
+    empty.id = 'ed-sources-empty';
+    empty.textContent = 'Todavía no hay fuentes. Añade la primera desde internet, desde tu computadora o desde Google Drive.';
+    sourceList.appendChild(empty);
+  }
+
+  // Extrae el texto de un archivo .docx: es un ZIP con el documento en XML.
+  function readDocx(buffer) {
+    var view = new DataView(buffer);
+    var end = -1;
+    for (var i = buffer.byteLength - 22; i >= 0 && i >= buffer.byteLength - 65557; i -= 1) {
+      if (view.getUint32(i, true) === 0x06054b50) { end = i; break; }
+    }
+    if (end < 0) { return Promise.reject(new Error('zip')); }
+    var count = view.getUint16(end + 10, true);
+    var offset = view.getUint32(end + 16, true);
+    var decoder = new TextDecoder();
+    var entry = null;
+    for (var n = 0; n < count && view.getUint32(offset, true) === 0x02014b50; n += 1) {
+      var nameLength = view.getUint16(offset + 28, true);
+      var name = decoder.decode(new Uint8Array(buffer, offset + 46, nameLength));
+      if (name === 'word/document.xml') {
+        entry = {
+          method: view.getUint16(offset + 10, true),
+          size: view.getUint32(offset + 20, true),
+          local: view.getUint32(offset + 42, true)
+        };
+        break;
+      }
+      offset += 46 + nameLength + view.getUint16(offset + 30, true) + view.getUint16(offset + 32, true);
+    }
+    if (!entry) { return Promise.reject(new Error('docx')); }
+    var start = entry.local + 30 + view.getUint16(entry.local + 26, true) + view.getUint16(entry.local + 28, true);
+    var bytes = new Uint8Array(buffer, start, entry.size);
+    var xml;
+    if (entry.method === 0) {
+      xml = Promise.resolve(decoder.decode(bytes));
+    } else if (entry.method === 8 && typeof DecompressionStream === 'function') {
+      xml = new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+    } else {
+      return Promise.reject(new Error('compresion'));
+    }
+    return xml.then(function (text) {
+      var W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+      var parsed = new DOMParser().parseFromString(text, 'application/xml');
+      var counters = {};
+      var lines = [];
+      Array.prototype.forEach.call(parsed.getElementsByTagNameNS(W, 'p'), function (paragraph) {
+        var line = Array.prototype.map.call(paragraph.getElementsByTagNameNS(W, 't'), function (t) { return t.textContent; }).join('').trim();
+        if (!line) { return; }
+        // Las listas numeradas de Word no guardan el número en el texto.
+        var numbering = paragraph.getElementsByTagNameNS(W, 'numId')[0];
+        if (numbering) {
+          var key = numbering.getAttributeNS(W, 'val') || numbering.getAttribute('w:val') || '0';
+          counters[key] = (counters[key] || 0) + 1;
+          line = counters[key] + '. ' + line;
+        }
+        lines.push(line);
+      });
+      return lines.join('\n');
+    });
+  }
 
   function sourceNodes() {
     return Array.prototype.slice.call(sourceList.querySelectorAll('.source'));
@@ -612,6 +707,8 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     body.textContent = excerpt;
     el.appendChild(heading);
     el.appendChild(body);
+    var placeholder = document.getElementById('ed-sources-empty');
+    if (placeholder) { placeholder.remove(); }
     sourceList.appendChild(el);
     decorate(el);
     notifyDraftChange();
@@ -633,12 +730,14 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
   field('file').addEventListener('change', function () {
     var file = field('file').files[0];
     if (!file) { return; }
+    var isWord = /\.docx$/i.test(file.name);
     var looksLikeText = /^text\//.test(file.type) || /\.(txt|md|csv)$/i.test(file.name);
-    if (!looksLikeText) {
-      addStatus.textContent = 'Por ahora solo se leen archivos de texto. Pega el fragmento a mano.';
+    if (!isWord && !looksLikeText) {
+      addStatus.textContent = 'Se leen archivos de Word (.docx) y de texto. Pega el fragmento a mano.';
       return;
     }
-    file.text().then(function (text) {
+    var reading = isWord ? file.arrayBuffer().then(readDocx) : file.text();
+    reading.then(function (text) {
       var clean = text.replace(/\r\n/g, '\n').trim();
       field('excerpt').value = clean.slice(0, MAX_EXCERPT);
       if (!field('title').value.trim()) { field('title').value = file.name.replace(/\.[^.]+$/, ''); }
@@ -696,7 +795,8 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     },
     openSource: openSource,
     cite: cite,
-    addSource: addSource
+    addSource: addSource,
+    caseId: caseId
   };
 })();
 </script>
@@ -715,11 +815,18 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     { id: 'clasico', label: 'Clásico' }
   ];
 
+  var CASES = {
+    ejemplo: { title: 'Escrito de demanda', sub: 'Caso ficticio para demostración', section: 'Hechos' },
+    cna: { title: 'Desahogo de requerimiento de información', sub: 'Caso de demostración. El club y el requerimiento son ficticios.', section: 'Respuesta' }
+  };
+  var currentCase = CASES[window.drafty.caseId] || CASES.ejemplo;
+
   // Estado de la presentación. Nunca se escribe en el borrador.
-  var state = { style: 'editorial', chronologyAfter: null, proposal: null };
+  var state = { style: 'editorial', chronologyAfter: null, proposal: null, title: currentCase.title };
 
   var doc = document.getElementById('pres-document');
   var styleSelect = document.getElementById('pres-style');
+  var titleInput = document.getElementById('pres-title');
   var chronoToggle = document.getElementById('pres-chrono-toggle');
   var chronoWhere = document.getElementById('pres-chrono-where');
   var chronoAfter = document.getElementById('pres-chrono-after');
@@ -906,9 +1013,9 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     doc.className = 'sheet style-' + state.style;
     doc.textContent = '';
     doc.appendChild(el('p', 'doc-kicker', 'Borrador de trabajo'));
-    doc.appendChild(el('h3', '', 'Escrito de demanda'));
-    doc.appendChild(el('p', 'sheet-sub', 'Caso ficticio para demostración'));
-    doc.appendChild(el('h4', '', 'Hechos'));
+    doc.appendChild(el('h3', '', state.title.trim() || currentCase.title));
+    doc.appendChild(el('p', 'sheet-sub', currentCase.sub));
+    doc.appendChild(el('h4', '', currentCase.section));
 
     if (count === 0) {
       doc.appendChild(el('p', 'empty', 'El borrador está vacío.'));
@@ -1034,6 +1141,11 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
 
   styleSelect.addEventListener('change', function () {
     state.style = styleSelect.value;
+    render();
+  });
+  titleInput.value = state.title;
+  titleInput.addEventListener('input', function () {
+    state.title = titleInput.value;
     render();
   });
   chronoToggle.addEventListener('click', function () {

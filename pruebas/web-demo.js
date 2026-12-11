@@ -9,7 +9,9 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
-const URL = 'file://' + path.resolve(__dirname, '..', 'index.html');
+const BASE = 'file://' + path.resolve(__dirname, '..', 'index.html');
+const URL = BASE + '?caso=ejemplo';
+const DOCX = path.resolve(__dirname, '..', 'ejemplos', 'requerimiento-simulado.docx');
 const OUT = fs.mkdtempSync(path.join(os.tmpdir(), 'drafty-web-'));
 let failed = 0;
 function ok(name, cond, extra) { if (!cond) failed++; console.log((cond ? 'ok   ' : 'FAIL ') + name + (cond ? '' : '  → ' + JSON.stringify(extra))); }
@@ -195,6 +197,38 @@ const server = http.createServer((req, res) => {
   await page.click('#ed-add-form button[type=submit]');
   ok('añadir: IDs únicos y el contenido se trata como texto', await page.evaluate(() => { const s = document.getElementById('minuta-de-reunion-2'); return !!s && s.querySelector('img') === null && s.querySelector('.source-excerpt').textContent.startsWith('<img'); }));
   await page.screenshot({ path: path.join(OUT, 'web-fuentes.png') });
+
+  // 6d. Caso del requerimiento: empieza sin fuentes y se arma en vivo
+  const cna = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  cna.on('pageerror', e => errors.push(String(e)));
+  await cna.goto(BASE);
+  ok('caso: por defecto abre el del requerimiento, sin fuentes', await cna.evaluate(() => window.drafty.caseId === 'cna' && window.drafty.getDraft().sources.length === 0 && document.getElementById('ed-case').value === 'cna' && document.getElementById('draft').value.startsWith('PRIMERO. Club Deportivo Ejemplo')));
+  ok('caso: título propio y caja de texto', await cna.evaluate(() => document.querySelector('#pres-document h3').textContent === 'Desahogo de requerimiento de información' && document.querySelectorAll('#pres-document .caja').length === 1 && document.getElementById('pres-chrono-toggle').disabled));
+  await cna.fill('#pres-title', 'Respuesta del club');
+  ok('caso: el título se puede cambiar', await cna.$eval('#pres-document h3', e => e.textContent) === 'Respuesta del club');
+  await cna.click('#ed-add summary');
+  await cna.selectOption('#ed-add-origin', 'computadora');
+  await cna.setInputFiles('#ed-add-file', DOCX);
+  await cna.waitForFunction(() => document.getElementById('ed-add-excerpt').value.length > 0 || document.getElementById('ed-add-status').textContent.length > 0);
+  const docxText = await cna.$eval('#ed-add-excerpt', e => e.value);
+  ok('Word: lee el .docx de la computadora', docxText.startsWith('DOCUMENTO SIMULADO') && docxText.includes('REQUERIMIENTO DE INFORMACIÓN') && docxText.includes('diez días hábiles'), docxText.slice(0, 200) + ' | ' + await cna.$eval('#ed-add-status', e => e.textContent));
+  ok('Word: recupera la numeración de las diez preguntas', /\n1\. Describa la estructura corporativa/.test(docxText) && /\n10\. Señale los obstáculos/.test(docxText) && !/\n11\. /.test(docxText));
+  await cna.fill('#ed-add-title', 'Requerimiento de información');
+  await cna.fill('#ed-add-date', '17 de noviembre');
+  await cna.fill('#ed-add-fact', 'Se notifica el requerimiento al club.');
+  await cna.click('#ed-add-form button[type=submit]');
+  ok('caso: la primera fuente quita el aviso de panel vacío', await cna.evaluate(() => !document.getElementById('ed-sources-empty') && !!document.getElementById('requerimiento-de-informa-1')));
+  const firstEnd = (await cna.$eval('#draft', e => e.value)).indexOf('que le fue notificado.') + 'que le fue notificado.'.length;
+  await cna.$eval('#draft', (e, p) => { e.focus(); e.setSelectionRange(p, p); }, firstEnd);
+  await cna.click('#requerimiento-de-informa-1 .cite-button');
+  ok('caso: se cita el Word y aparece su glosa', await cna.evaluate(() => { const g = document.querySelector('#pres-document .row .row-glosas'); return !!g && g.textContent.includes('1. Requerimiento de información, p. 1'); }));
+  await cna.click('#pres-chrono-toggle');
+  ok('caso: la cronología se arma con la fuente añadida', (await cna.$$('#pres-chronology tbody tr')).length === 1);
+  await cna.screenshot({ path: path.join(OUT, 'web-caso.png') });
+  await cna.selectOption('#ed-case', 'ejemplo');
+  await cna.waitForFunction(() => window.drafty && window.drafty.caseId === 'ejemplo');
+  ok('caso: el selector cambia al ejemplo del oficio', (await cna.$$('.source')).length === 3);
+  await cna.close();
 
   // 7. Borrador vacío
   await page.$eval('#draft', e => { e.focus(); e.select(); });
