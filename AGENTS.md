@@ -19,17 +19,18 @@ Este archivo es la única fuente de verdad sobre el reparto, el contrato, el flu
 
 ## Situación actual
 
-Actualizado por el integrador en el minuto 122 (20:48 UTC). Si tu copia de este documento no trae esta sección, está atrasada: ejecuta `git fetch origin` y `git merge origin/main` antes de seguir.
+Actualizado por el integrador en el minuto 131 (20:57 UTC). Si tu copia de este documento no trae esta sección con esta hora, está atrasada: ejecuta `git fetch origin` y `git merge origin/main` antes de seguir.
 
-- **Hecho:** el núcleo `DraftyCore` con sus pruebas, la versión web completa y el editor de Codex, ya integrado en `main`.
 - **Integrado en `main`:** el editor de Codex, la presentación de Muse y el servidor de Gemini. La app compila y abre en macOS.
-- **Decisión sobre el justificado:** queda fuera de la demo. El Modelo B retira el selector de «Justificado» y deja la alineación a la izquierda; el justificado real se pospone.
-- **Sin comprobar:** el recorrido manual de la prueba final en la app, y el endpoint con una credencial real.
-- **Prioridad 1 · Antigravity (Modelo B):** la vista de demanda de la app, en `Sources/Drafty/Presentacion/`. Es lo único que falta para recorrer la demo en la Mac. Orden: notas enlazadas, lista de notas, cronología, estilos, PDF. `index.html` es la referencia de comportamiento.
-- **Prioridad 2 · Gemini (Modelo C):** el endpoint en `servidor/sugerir.js`, con la API de Anthropic en llamada directa; los detalles están en «Servidor». MCP queda para después de la demo. Si no está publicado a las 20:45 UTC e integrado a las 20:55 UTC, la demo va sin IA.
-- **Codex (Modelo A):** no añade funciones. Queda atento a los errores de compilación o fallos del editor que le pase el integrador.
-- **Caso de la demo:** un club ficticio de la segunda división responde un requerimiento de información dentro de la investigación IO-001-2026 de la Comisión Nacional Antimonopolio. La versión web abre con ese borrador y sin fuentes; las tres se añaden en vivo: el aviso de inicio desde internet, el requerimiento simulado (`ejemplos/requerimiento-simulado.docx`) desde la computadora y una constancia profesional desde Google Drive. El caso del oficio y el acuse sigue disponible con `?caso=ejemplo`, y es el que usa la app para Mac.
-- **Plazos:** versión estable a las 21:11 UTC y fin a las 21:46 UTC. Desde las 21:11 UTC solo entran correcciones.
+- **Foco de la última hora: la versión web**, que es la que Homero está probando en vivo. Tres trabajos en paralelo, cada uno en su parte de `index.html` o fuera de él:
+  - **Codex · diseño de la versión web.** Rama `drafty/web-diseno`. Solo edita el interior del bloque `ESTILOS` de `index.html`. Tres metas: la interfaz con el sistema de diseño Carbon, escrito a mano con sus tokens (sin CDN, sin paquetes y sin descargar tipografías); los cinco estilos de documento como sistemas de rejilla cerrados; y la vista previa como una página carta. Detalle en «Encargos». Publica antes de las 21:30 UTC.
+  - **Gemini · agente de documentos.** Rama `drafty/apoyo`. Añade a `servidor/sugerir.js` la ruta `POST /procesar`, descrita en «Propuesta de IA». Publica antes de las 21:25 UTC.
+  - **Integrador · carga de documentos.** Marcado y scripts de `index.html`: se sube el documento completo, se calcula cuántas páginas tiene y su fecha, se muestra un resumen y se cita seleccionando el pasaje en un lector.
+- **Decisión sobre el justificado:** queda fuera de la demo; alineación a la izquierda.
+- **Nombre del botón de IA:** «Sugerir infografía», no «Sugerir presentación». La ruta y el contrato no cambian.
+- **Caso de la demo:** un club ficticio de la segunda división responde un requerimiento de información dentro de la investigación IO-001-2026 de la Comisión Nacional Antimonopolio. La versión web abre con ese borrador y sin fuentes; los documentos se añaden en vivo desde internet, desde la computadora (`ejemplos/requerimiento-simulado.docx`) y desde Google Drive. El caso del oficio y el acuse sigue disponible con `?caso=ejemplo`, y es el que usa la app para Mac.
+- **Sin comprobar:** el endpoint con una credencial real y el recorrido manual en la app.
+- **Plazo:** fin a las 21:46 UTC. Lo que no esté publicado a las 21:35 UTC no entra.
 
 ## Reparto
 
@@ -345,6 +346,23 @@ La idea de producto es que el usuario conecte su propio agente a Drafty por MCP,
 
 No entra hoy porque invierte el sentido de la conexión (el modelo llama a la app, no al revés) y eso toca las dos versiones de la interfaz a menos de una hora del corte. El contrato de `POST /sugerir` no cambia: la validación y la pantalla de revisión que se construyen hoy son las que reutilizará la vía MCP.
 
+### Agente de documentos: `POST /procesar`
+
+Cuando el usuario sube un documento, la versión web pide al servidor que lo lea y lo describa. Si el servidor no responde, la página se queda con un extracto calculado en el navegador.
+
+```text
+POST http://localhost:8787/procesar
+Content-Type: application/json
+
+Petición  → { title, text }
+Respuesta → { summary, date }
+```
+
+- `text` llega recortado a 12 000 caracteres como máximo.
+- `summary` es un resumen en español de una a tres frases y no más de 400 caracteres. Describe qué es el documento, quién lo emite y qué pide o establece. No añade nada que no esté en el texto.
+- `date` es la fecha principal del documento tal como aparece escrita en él, o una cadena vacía si no la hay.
+- Misma credencial, mismo modelo, mismo corte a los 9 segundos y mismas cabeceras para el navegador que `/sugerir`. Si la salida del modelo no cumple la forma, responde 502.
+
 ### Corte
 
 El endpoint se publica en `drafty/apoyo` antes de las 20:45 UTC. Si a las 20:55 UTC no está integrado y probado contra la versión web, la demo va sin IA. La app para Mac solo lo conecta si la vista de demanda ya está terminada. El botón «Insertar cronología», con los tres hechos precargados, se construye en cualquier caso, porque es también la salida cuando la llamada falla.
@@ -367,6 +385,18 @@ Eres el Modelo B (Presentación) de Drafty. Lee AGENTS.md completo. Trabaja en l
 
 ```text
 Lee AGENTS.md y dime de qué commit partes con git rev-parse origin/main. Trabaja en la rama drafty/apoyo y solo dentro de servidor/. El proveedor es la API de Anthropic en llamada directa, como describe la sección «Servidor»; la clave la pongo yo en una variable de entorno y no debes pedírmela ni imprimirla. Implementa servidor/sugerir.js según el contrato del endpoint, pruébalo con peticiones de ejemplo y publica la rama antes de las 20:45 UTC con el resumen de cuatro datos. Cuando te avise de una entrega del editor o de la presentación, revísala como indica la sección «Revisión» y dame el informe. Cuando te avise de una integración en main, trae main, ejecuta swift build y swift run Drafty, y dime si compila y abre.
+```
+
+### Codex · diseño de la versión web
+
+```text
+Lee AGENTS.md, sobre todo «Situación actual», «Diseño editorial» y «Reglas de trabajo». Trae origin/main y crea la rama drafty/web-diseno desde ahí. Trabaja solo dentro del bloque que va de la línea ESTILOS:INICIO a la línea ESTILOS:FIN de index.html: no toques el marcado, los scripts ni ningún otro bloque <style>. No cambies nombres de clase ni de id; si te falta uno, pídemelo. Tres metas, en este orden. (1) La interfaz (cabecera, paneles, botones, campos, tarjetas de fuente, barra de la vista) con el sistema de diseño Carbon de IBM, escrito a mano con sus tokens: escala de espaciado 2-4-8-12-16-24-32-40-48, escala tipográfica, IBM Plex si está instalada y una fuente del sistema si no, temas claro y oscuro, foco visible de 2 px. Sin CDN, sin paquetes y sin descargar tipografías. (2) Los cinco estilos de documento (.sheet.style-editorial, .style-maximalista, .style-clasico, .style-arial y .style-rejilla2026) como sistemas de rejilla cerrados: cada uno fija su unidad base en --u (8, 6, 4, 4 y 8 px), y todos sus tamaños, interlineados, márgenes y separaciones son múltiplos de esa unidad, de modo que el texto caiga sobre la rejilla que se ve al marcar «Rejilla». Glosas al margen en editorial, maximalista y rejilla2026; sin glosas en clasico y arial. Columna de lectura de 62 caracteres como máximo, alineada a la izquierda. (3) La hoja como una página carta de 816 por 1056 px con sus márgenes, sobre un fondo gris, y la impresión limpia en @media print. Conserva la regla [hidden]. Si puedes, comprueba con node pruebas/web-demo.js; si no puedes ejecutarla, dilo en la entrega. Publica la rama con git push -u origin drafty/web-diseno antes de las 21:30 UTC, con el resumen de cuatro datos.
+```
+
+### Gemini · agente de documentos
+
+```text
+Lee AGENTS.md, sobre todo «Situación actual» y «Agente de documentos: POST /procesar». Trae origin/main a tu rama drafty/apoyo. Añade a servidor/sugerir.js la ruta POST /procesar con ese contrato, reutilizando la función que llama al modelo, la credencial, el corte a los 9 segundos y las cabeceras de /sugerir. Pruébala con tu servidor simulado y publica la rama antes de las 21:25 UTC con el resumen de cuatro datos. Después ayuda a Homero a arrancar el servidor con su credencial: «Sugerir infografía» dice que no hay conexión porque el servidor no está en marcha.
 ```
 
 ## Prueba final de la demo
