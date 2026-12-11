@@ -17,6 +17,17 @@ Este archivo es la única fuente de verdad sobre el reparto, el contrato, el flu
 
 - Los cambios que afectan a más de un agente quedan anotados en «Cambios de contrato», al final.
 
+## Situación actual
+
+Actualizado por el integrador en el minuto 90 (20:16 UTC). Si tu copia de este documento no trae esta sección, está atrasada: ejecuta `git fetch origin` y `git merge origin/main` antes de seguir.
+
+- **Hecho:** el núcleo `DraftyCore` con sus pruebas, la versión web completa y el editor de Codex, ya integrado en `main`.
+- **Sin comprobar:** el editor se escribió en Linux y nadie lo ha compilado en una Mac. Quien ejecute `swift build` en macOS y vea un error en `Sources/Drafty/Editor/` se lo pasa al integrador tal cual, sin arreglarlo.
+- **Prioridad 1 · Antigravity (Modelo B):** la vista de demanda de la app, en `Sources/Drafty/Presentacion/`. Es lo único que falta para recorrer la demo en la Mac. Orden: notas enlazadas, lista de notas, cronología, estilos, PDF. `index.html` es la referencia de comportamiento.
+- **Prioridad 2 · Gemini (Modelo C):** el endpoint en `servidor/sugerir.js`. Si no está publicado a las 20:26 UTC e integrado a las 20:41 UTC, la demo va sin IA.
+- **Codex (Modelo A):** no añade funciones. Queda atento a los errores de compilación o fallos del editor que le pase el integrador.
+- **Plazos:** versión estable a las 21:11 UTC y fin a las 21:46 UTC. Desde las 21:11 UTC solo entran correcciones.
+
 ## Reparto
 
 Cada agente trabaja en su rama y solo dentro de sus carpetas.
