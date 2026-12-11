@@ -19,11 +19,11 @@ Este archivo es la única fuente de verdad sobre el reparto, el contrato, el flu
 
 ## Situación actual
 
-Actualizado por el integrador en el minuto 131 (20:57 UTC). Si tu copia de este documento no trae esta sección con esta hora, está atrasada: ejecuta `git fetch origin` y `git merge origin/main` antes de seguir.
+Actualizado por el integrador en el minuto 146 (21:12 UTC). Si tu copia de este documento no trae esta sección con esta hora, está atrasada: ejecuta `git fetch origin` y `git merge origin/main` antes de seguir.
 
 - **Integrado en `main`:** el editor de Codex, la presentación de Muse y el servidor de Gemini. La app compila y abre en macOS.
 - **Foco de la última hora: la versión web**, que es la que Homero está probando en vivo. Tres trabajos en paralelo, cada uno en su parte de `index.html` o fuera de él:
-  - **Codex · diseño de la versión web.** Rama `drafty/web-diseno`. Solo edita el interior del bloque `ESTILOS` de `index.html`. Tres metas: la interfaz con el sistema de diseño Carbon, escrito a mano con sus tokens (sin CDN, sin paquetes y sin descargar tipografías); los cinco estilos de documento como sistemas de rejilla cerrados; y la vista previa como una página carta. Detalle en «Encargos». Publica antes de las 21:30 UTC.
+  - **Codex · diseño de la versión web. Entregado e integrado.** Rama `drafty/web-diseno`. Solo edita el interior del bloque `ESTILOS` de `index.html`. Tres metas: la interfaz con el sistema de diseño Carbon, escrito a mano con sus tokens (sin CDN, sin paquetes y sin descargar tipografías); los cinco estilos de documento como sistemas de rejilla cerrados; y la vista previa como una página carta. Detalle en «Encargos». Publica antes de las 21:30 UTC.
   - **Gemini · agente de documentos.** Rama `drafty/apoyo`. Añade a `servidor/sugerir.js` la ruta `POST /procesar`, descrita en «Propuesta de IA». Publica antes de las 21:25 UTC.
   - **Integrador · carga de documentos.** Marcado y scripts de `index.html`: se sube el documento completo, se calcula cuántas páginas tiene y su fecha, se muestra un resumen y se cita seleccionando el pasaje en un lector.
 - **Decisión sobre el justificado:** queda fuera de la demo; alineación a la izquierda.
@@ -442,6 +442,7 @@ El integrador copia aquí cada entrega recibida.
 | `84597a6` | Codex | Editor sobre `NSTextView`: cita en el cursor con `DraftyStore.cite`, foco de vuelta al borrador, deshacer, y panel de fuentes con «Citar aquí» y resaltado al abrir. | `swift run Drafty` en macOS: escribir con acentos y emoji, citar el acuse en distintos puntos y abrir su nota. | Escrito en Linux, sin compilar la interfaz. Pendiente de confirmación en la Mac. |
 | `6559647` | Muse | Vista de demanda con cinco estilos, glosas laterales, indicador de calor por párrafo, maquetación a petición, cronología enlazada, propuesta de IA y PDF. | `swift run Drafty`: cambiar de estilo, insertar la cronología, abrir una nota y exportar el PDF. | El justificado completo no funciona en SwiftUI. Los nombres de estilo cambian. |
 | `fbfde4f` | Gemini | `servidor/sugerir.js`: `POST /sugerir` sobre la API de Anthropic, con validación, CORS y corte a los 9 segundos. | Definir la credencial, `node servidor/sugerir.js` y pulsar «Sugerir presentación». | Ninguno. Solo probado contra un servidor simulado y sin credencial. |
+| `993f590` | Codex | Diseño de la versión web: interfaz con los tokens de Carbon en tema claro y oscuro, cinco estilos de documento con su rejilla, hoja carta e impresión. | `node pruebas/web-demo.js` (98 comprobaciones), o abrir `index.html`, cambiar de estilo y marcar «Rejilla». | Ninguno. Solo cambió el bloque `ESTILOS`. |
 
 ## Cambios de contrato
 
