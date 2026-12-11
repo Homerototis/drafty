@@ -68,8 +68,9 @@ const server = http.createServer((req, res) => {
 
   // Estado inicial
   ok('inicial: dos notas en orden', JSON.stringify(await page.$$eval('.note-ref', b => b.map(x => x.textContent + ':' + x.dataset.sourceId))) === '["1:oficio-1","2:resolucion-1"]');
-  ok('inicial: lista de notas con título y página', (await page.$$eval('ol.notes li button', b => b.map(x => x.textContent))).join('|') === 'Oficio de requerimiento · anexo 1, p. 1.|Resolución · anexo 3, p. 2.');
+  ok('inicial: lista de notas con título y página', (await page.$$eval('ol.notes:not(.pruebas) li button', b => b.map(x => x.textContent))).join('|') === 'Oficio de requerimiento · anexo 1, p. 1.|Resolución · anexo 3, p. 2.');
   ok('inicial: sin cronología', await page.$('#pres-chronology') === null);
+  ok('pruebas: en el caso de ejemplo salen las tres fuentes, citadas o no', await page.evaluate(() => { const items = [...document.querySelectorAll('#pres-document ol.pruebas li')].map(x => x.textContent); return items.length === 3 && items[1].includes('Acuse de recepción · anexo 2.') && items[1].includes('Todavía no se cita en el escrito.') && items[0].includes('Se relaciona con el párrafo 1.'); }));
   ok('inicial: propuesta y selector de párrafo ocultos de verdad', await page.evaluate(() => ['pres-proposal', 'pres-chrono-where'].every(id => getComputedStyle(document.getElementById(id)).display === 'none')));
   ok('inicial: la llamada de nota va pegada al texto', await page.$eval('#pres-document p.para', e => e.textContent.endsWith('personalidad.1')));
 
@@ -307,6 +308,11 @@ const server = http.createServer((req, res) => {
   ok('cuadro: línea de tiempo con un punto por hecho, colocado según su fecha', await cna.evaluate(() => { const svg = document.querySelector('#pres-chronology svg.linea-tiempo'); const c = [...svg.querySelectorAll('circle')]; return c.length === 2 && Number(c[0].getAttribute('cx')) < Number(c[1].getAttribute('cx')) && svg.getAttribute('aria-label').includes('14 de septiembre de 2026, Aviso de inicio') && [...svg.querySelectorAll('.lt-fecha')].map(t => t.textContent).join('|') === '14 de septiembre de 2026|17 de noviembre de 2026'; }));
   ok('caso: la fila de la cronología lleva al documento', await cna.evaluate(() => document.activeElement.id === 'doc-requerimiento-de-inf-1'));
   ok('caso: la hoja contiene todo su contenido', await cna.evaluate(() => { const sheet = document.getElementById('pres-document').getBoundingClientRect(); const last = document.querySelector('#pres-document ol.notes').getBoundingClientRect(); return last.bottom <= sheet.bottom; }));
+  ok('pruebas: lista todas las fuentes al final, con el párrafo que las cita', await cna.evaluate(() => { const items = [...document.querySelectorAll('#pres-document ol.pruebas li')]; return items.length === 2 && items[0].textContent.includes('Requerimiento de información.') && items[0].textContent.includes('Mi computadora · 17 de noviembre de 2026 · 1 página') && items[0].textContent.includes('Se relaciona con el párrafo 1.') && items[1].textContent.includes('Aviso de inicio.') && items[1].textContent.includes('https://example.org/aviso') && [...document.querySelectorAll('.doc-index-label')].some(x => x.textContent === 'Pruebas'); }), await cna.$$eval('#pres-document ol.pruebas li', n => n.map(x => x.textContent)));
+  await cna.click('#pres-document ol.pruebas li:last-child .prueba-quitar');
+  ok('pruebas: se edita quitando', await cna.evaluate(() => document.querySelectorAll('#pres-document ol.pruebas li').length === 1 && document.querySelector('.pruebas-restaurar').textContent === 'Restaurar las 1 que quité' && window.drafty.getDocuments().length === 2));
+  await cna.click('.pruebas-restaurar');
+  ok('pruebas: se pueden restaurar', await cna.evaluate(() => document.querySelectorAll('#pres-document ol.pruebas li').length === 2));
   await cna.screenshot({ path: path.join(OUT, 'web-caso.png') });
   await cna.click('.doc-open');
   await cna.screenshot({ path: path.join(OUT, 'web-lector.png') });

@@ -68,6 +68,8 @@ La referencia son los informes de las grandes consultoras, como los de McKinsey.
 - **Glosas.** La fuente citada aparece al margen, junto al párrafo que la usa: número, título, página y un extracto breve. Si no hay ancho, baja debajo del párrafo.
 - **Cajas de texto.** Un párrafo del borrador que empieza con `> ` se maqueta como caja destacada. El borrador conserva el `> `.
 - **Cifras destacadas.** Un párrafo cuyas líneas tienen la forma `! cifra | explicación` se maqueta como una fila de números grandes con su texto debajo.
+- **Pruebas.** Al final del documento sale una sección «Pruebas» que lista todas las fuentes: cada documento añadido y cada fuente suelta, con su origen, su fecha, sus páginas y los párrafos del escrito que la citan. Salen todas, citadas o no; el usuario edita quitando las que no ofrece, con «Quitar», y puede restaurarlas. La lista entra en el índice.
+- **PDF.** Se pueden añadir documentos PDF desde la computadora. La página cuenta sus páginas y lo muestra en el lector; el pasaje que se cita se copia del PDF y se indica su página. No se extrae el texto.
 - **Títulos en mayúsculas.** Un renglón suelto, corto y todo en mayúsculas se trata como título, para que un escrito pegado tal cual forme su índice. Si el escrito abre con un título propio, no se antepone el rótulo de sección del caso.
 - **Algo de Markdown.** La versión web lee en el borrador un subconjunto: títulos con `#`, `##` o `###`, listas con `- ` o `1. `, `**negritas**` y `*cursivas*`. No lee tablas, enlaces ni imágenes. `DraftyCore` y la app todavía no lo interpretan.
 - **Cuadros.** La cronología va como cuadro, con etiqueta («Cuadro 1»), título y línea de fuente, y solo con filetes horizontales.
@@ -522,7 +524,7 @@ El revisor por visión, un segundo pase del modelo sobre las páginas ya dibujad
 | Plataforma | Dos versiones: app nativa para Mac en SwiftUI, que es la principal, y versión web en `index.html`. |
 | Núcleo `DraftyCore` | Hecho, con `LayoutPlan` v1 y su validador. 19 pruebas pasan con Swift 6.0 en Linux. |
 | App SwiftUI | El esqueleto compila y abre la ventana en la Mac de Homero. |
-| Versión web | Completa: documentos enteros que se procesan al subirlos y se citan desde un lector, algo de Markdown, cifras destacadas, espacio para imágenes, índice automático y ocho estilos (el de la casa, cinco de rejilla, uno de lectura accesible y uno definido por el usuario), con interfaz Carbon. Pasa `pruebas/web-demo.js` (155 comprobaciones). Incluye el director editorial, los tres formatos y la línea de tiempo. Falta probar el servidor con una credencial real. |
+| Versión web | Completa: documentos enteros que se procesan al subirlos y se citan desde un lector, algo de Markdown, cifras destacadas, espacio para imágenes, índice automático y ocho estilos (el de la casa, cinco de rejilla, uno de lectura accesible y uno definido por el usuario), con interfaz Carbon. Pasa `pruebas/web-demo.js` (159 comprobaciones). Incluye el director editorial, los tres formatos y la línea de tiempo. Falta probar el servidor con una credencial real. |
 | Repositorio remoto | https://github.com/Homerototis/drafty |
 | Minuto 0 | 11 de diciembre, 18:46 UTC. El minuto 115 cae a las 20:41 UTC y el 180 a las 21:46 UTC. |
 | Editor | Entregado por Codex e integrado en `main` (`84597a6`). Compila en macOS junto con la presentación, según el informe de Gemini. Falta el recorrido manual de citar con el cursor. |
@@ -546,7 +548,7 @@ El integrador copia aquí cada entrega recibida.
 | `fbfde4f` | Gemini | `servidor/sugerir.js`: `POST /sugerir` sobre la API de Anthropic, con validación, CORS y corte a los 9 segundos. | Definir la credencial, `node servidor/sugerir.js` y pulsar «Sugerir presentación». | Ninguno. Solo probado contra un servidor simulado y sin credencial. |
 | `993f590` | Codex | Diseño de la versión web: interfaz con los tokens de Carbon en tema claro y oscuro, cinco estilos de documento con su rejilla, hoja carta e impresión. | `node pruebas/web-demo.js` (98 comprobaciones), o abrir `index.html`, cambiar de estilo y marcar «Rejilla». | Ninguno. Solo cambió el bloque `ESTILOS`. |
 | `d9a9108` | Gemini | Ruta `POST /procesar` en `servidor/sugerir.js`: resumen y fecha del documento, con la misma credencial, modelo, corte y cabeceras que `/sugerir`. | Arrancar el servidor con la credencial y añadir un documento en la versión web: la tarjeta pasa a decir «Resumen del agente». | Ninguno. Probado de punta a punta con la página contra un modelo simulado; falta una credencial real. |
-| «Versión web: estilo de lectura accesible y menú Mi estilo» | Claude | Sexto estilo, de lectura accesible, y un menú para definir un estilo propio. | `node pruebas/web-demo.js` (155 comprobaciones). | Ninguno. |
+| «Versión web: estilo de lectura accesible y menú Mi estilo» | Claude | Sexto estilo, de lectura accesible, y un menú para definir un estilo propio. | `node pruebas/web-demo.js` (159 comprobaciones). | Ninguno. |
 
 ## Cambios de contrato
 

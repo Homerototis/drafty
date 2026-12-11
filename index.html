@@ -1733,6 +1733,14 @@
   .sheet .is-agent-stats button.cifra-fuente { margin-left: 0; }
   .style-casa .is-agent-stats button.cifra-fuente { margin-left: auto; }
 
+  /* Lista de pruebas: todas las fuentes, con un botón para quitar cada una. */
+  .sheet ol.pruebas li { position: relative; padding-right: 76px; }
+  .sheet button.prueba-quitar { position: absolute; top: 0; right: 0; padding: 2px 8px; border: 1px solid #9aa7b4; border-radius: 3px; background: #fff; color: #333; font: 600 11px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .sheet button.prueba-quitar:hover { border-color: #b42318; color: #b42318; }
+  .sheet .pruebas-nota { margin: 6px 0 0; }
+  .sheet button.pruebas-restaurar { padding: 2px 8px; border: 1px solid #9aa7b4; border-radius: 3px; background: #fff; color: #333; font: 600 11px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  @media print { .sheet button.prueba-quitar, .sheet .pruebas-nota { display: none !important; } .sheet ol.pruebas li { padding-right: 0; } }
+
   /* Gráfica de barras del cuadro de cantidades. */
   .sheet .grafica-barras { display: block; width: 100%; height: auto; margin: 6px 0 10px; overflow: visible; }
   .sheet .gb-rotulo { fill: currentColor; font: 600 15px/1 system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -2210,7 +2218,8 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
       date: el.getAttribute('data-date') || '',
       fact: el.getAttribute('data-fact') || '',
       captured: el.getAttribute('data-captured') || '',
-      file: el.getAttribute('data-file') || ''
+      file: el.getAttribute('data-file') || '',
+      doc: el.getAttribute('data-doc') || ''
     };
   }
 
@@ -2812,6 +2821,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     { id: 'accesible', label: 'Lectura accesible' },
     { id: 'personalizado', label: 'Mi estilo', own: true }
   ];
+  var ORIGIN_LABELS = { ejemplo: 'Ejemplo ficticio', web: 'Internet', computadora: 'Mi computadora', drive: 'Google Drive' };
   var FONTS = {
     sistema: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
     serif: 'Georgia, "Iowan Old Style", "Times New Roman", serif',
@@ -2878,7 +2888,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
   var pageRule = document.createElement('style');
   pageRule.id = 'pres-page-size';
   document.head.appendChild(pageRule);
-  var state = { style: initialStyle, chronologyAfter: null, proposal: null, title: currentCase.title, grid: false, custom: null, format: 'carta', pullQuote: null, exhibitTitle: '', agentStats: [], chart: null };
+  var state = { style: initialStyle, chronologyAfter: null, proposal: null, title: currentCase.title, grid: false, custom: null, format: 'carta', pullQuote: null, exhibitTitle: '', agentStats: [], chart: null, excludedProofs: {} };
   var cuadroCount = 0;
 
   var doc = document.getElementById('pres-document');
@@ -3409,6 +3419,41 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     return row;
   }
 
+  // Lista de pruebas: cada documento añadido y cada fuente suelta, con los
+  // párrafos del escrito que la citan. Salen todas; el usuario quita las que no ofrece.
+  function proofList(draft, view) {
+    var related = {};
+    var ordinal = 0;
+    view.paragraphs.forEach(function (paragraph) {
+      if (paragraph.type !== 'heading') { ordinal += 1; }
+      paragraph.cited.forEach(function (number) {
+        var source = view.notes[number - 1].source;
+        var key = source.doc || source.id;
+        related[key] = related[key] || [];
+        if (related[key].indexOf(ordinal) === -1) { related[key].push(ordinal); }
+      });
+    });
+    function relation(key) {
+      var list = related[key] || [];
+      if (!list.length) { return 'Todavía no se cita en el escrito.'; }
+      return 'Se relaciona con ' + (list.length === 1 ? 'el párrafo ' + list[0] : 'los párrafos ' + list.slice(0, -1).join(', ') + ' y ' + list[list.length - 1]) + '.';
+    }
+    var all = window.drafty.getDocuments().map(function (item) {
+      var details = [ORIGIN_LABELS[item.origin] || item.origin];
+      if (item.date) { details.push(item.date); }
+      details.push(item.pages + (item.pages === 1 ? ' página' : ' páginas'));
+      if (item.url) { details.push(item.url); }
+      return { id: item.id, title: item.title, details: details.join(' · '), relation: relation(item.id) };
+    });
+    draft.sources.forEach(function (source) {
+      if (source.doc) { return; }
+      var details = [source.originLabel, 'página ' + source.page];
+      if (source.url) { details.push(source.url); }
+      all.push({ id: source.id, title: source.title, details: details.join(' · '), relation: relation(source.id) });
+    });
+    return { all: all, shown: all.filter(function (proof) { return !state.excludedProofs[proof.id]; }) };
+  }
+
   // Presentación 16:9: reparte el documento en láminas del mismo tamaño. Un
   // bloque que no cabe en la lámina actual pasa a la siguiente.
   function paginateSlides(body) {
@@ -3432,7 +3477,11 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     front.forEach(function (node) { first.appendChild(node); });
     if (visible(index)) { newSlide('lamina-indice').appendChild(index); } else if (index) { first.appendChild(index); }
     var current = newSlide();
-    flow.concat([notesHeading, notes].filter(Boolean)).forEach(function (block) {
+    // Todo lo que va después del cuerpo (pruebas, fuentes citadas) también se pagina.
+    var tail = Array.prototype.filter.call(doc.children, function (node) {
+      return node !== body && node !== index && node !== oldFooter && front.indexOf(node) === -1 && !node.classList.contains('lamina');
+    });
+    flow.concat(tail).forEach(function (block) {
       current.appendChild(block);
       if (current.children.length > 1 && current.scrollHeight > current.clientHeight + 1) {
         current = newSlide();
@@ -3548,6 +3597,35 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
       if (showChronology && state.chronologyAfter === index) { placeChronology(); }
     });
     if (showChronology && !chronologyPlaced) { placeChronology(); }
+
+    // Pruebas: se listan todas las fuentes y el usuario quita las que no ofrece.
+    var proofs = proofList(draft, view);
+    if (proofs.all.length) {
+      var proofsHeading = el('h4', 'notes-heading pruebas-heading', 'Pruebas');
+      doc.appendChild(proofsHeading);
+      addEntry(proofsHeading, 'Pruebas', 1);
+      var proofsOl = el('ol', 'notes pruebas');
+      proofs.shown.forEach(function (proof) {
+        var item = el('li', 'prueba');
+        item.appendChild(sourceButton({ id: proof.id }, 'source-link', proof.title + '.'));
+        item.appendChild(el('span', 'note-origin', proof.details));
+        item.appendChild(el('span', 'note-excerpt', proof.relation));
+        var remove = el('button', 'prueba-quitar', 'Quitar');
+        remove.type = 'button';
+        remove.setAttribute('data-proof', proof.id);
+        remove.setAttribute('aria-label', 'Quitar de las pruebas: ' + proof.title);
+        item.appendChild(remove);
+        proofsOl.appendChild(item);
+      });
+      doc.appendChild(proofsOl);
+      if (proofs.shown.length < proofs.all.length) {
+        var restore = el('button', 'pruebas-restaurar', 'Restaurar las ' + (proofs.all.length - proofs.shown.length) + ' que quité');
+        restore.type = 'button';
+        var restoreLine = el('p', 'pruebas-nota');
+        restoreLine.appendChild(restore);
+        doc.appendChild(restoreLine);
+      }
+    }
 
     if (view.notes.length) {
       var notesHeading = el('h4', 'notes-heading', 'Fuentes citadas');
@@ -3698,6 +3776,19 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
   }
 
   doc.addEventListener('click', function (event) {
+    var removeProof = event.target.closest('.prueba-quitar');
+    if (removeProof) {
+      state.excludedProofs[removeProof.getAttribute('data-proof')] = true;
+      setStatus('Prueba quitada de la lista.');
+      render();
+      return;
+    }
+    if (event.target.closest('.pruebas-restaurar')) {
+      state.excludedProofs = {};
+      setStatus('Pruebas restauradas.');
+      render();
+      return;
+    }
     var entry = event.target.closest('.doc-index-link');
     if (entry) {
       var target = document.getElementById(entry.getAttribute('data-target'));
