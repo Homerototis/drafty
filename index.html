@@ -593,7 +593,9 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
       originLabel: ORIGINS[origin] || origin,
       url: safeUrl(el.getAttribute('data-url')),
       date: el.getAttribute('data-date') || '',
-      fact: el.getAttribute('data-fact') || ''
+      fact: el.getAttribute('data-fact') || '',
+      captured: el.getAttribute('data-captured') || '',
+      file: el.getAttribute('data-file') || ''
     };
   }
 
@@ -624,6 +626,11 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
       link.rel = 'noopener noreferrer';
       link.textContent = 'Abrir original';
       meta.appendChild(link);
+    }
+    if (source.captured) {
+      // La cita guarda el fragmento tal como estaba el día en que se tomó.
+      meta.appendChild(document.createTextNode(
+        ' · ' + (source.origin === 'computadora' ? 'cargado el ' : 'consultado el ') + source.captured));
     }
     if (!el.querySelector('.cite-button')) {
       var button = document.createElement('button');
@@ -693,6 +700,9 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     el.setAttribute('data-origin', Object.prototype.hasOwnProperty.call(ORIGINS, data.origin) ? data.origin : 'web');
     var url = safeUrl(data.url);
     if (url) { el.setAttribute('data-url', url); }
+    el.setAttribute('data-captured', new Date().toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' }));
+    var fileName = String(data.file || '').trim();
+    if (fileName) { el.setAttribute('data-file', fileName); }
     var date = String(data.date || '').trim();
     var fact = String(data.fact || '').trim();
     if (date && fact) {
@@ -763,7 +773,8 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
       origin: origin,
       url: rawUrl,
       date: field('date').value,
-      fact: field('fact').value
+      fact: field('fact').value,
+      file: origin === 'computadora' && field('file').files[0] ? field('file').files[0].name : ''
     });
     if (!id) {
       addStatus.textContent = 'Escribe al menos el título y el fragmento.';
@@ -1040,8 +1051,13 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
         var item = el('li');
         item.appendChild(sourceButton(note.source, 'source-link', sourceLabel(note.source) + '.'));
         item.appendChild(el('span', 'note-excerpt', '«' + note.source.excerpt + '»'));
-        item.appendChild(el('span', 'note-origin',
-          note.source.originLabel + (note.source.url ? ' · ' + note.source.url : '')));
+        var origin = [note.source.originLabel];
+        if (note.source.file) { origin.push(note.source.file); }
+        if (note.source.url) { origin.push(note.source.url); }
+        if (note.source.captured) {
+          origin.push((note.source.origin === 'computadora' ? 'cargado el ' : 'consultado el ') + note.source.captured);
+        }
+        item.appendChild(el('span', 'note-origin', origin.join(' · ')));
         list.appendChild(item);
       });
       doc.appendChild(list);

@@ -81,6 +81,7 @@ La demo quiere mostrar que se cita igual un documento de internet, uno de la com
 - Cada fuente lleva un origen (`web`, `computadora`, `drive` o `ejemplo`) y, si lo tiene, el enlace al documento original. El origen se muestra en el panel de fuentes y en la lista final de fuentes citadas.
 - La versión web ya permite añadir una fuente en vivo: se elige el origen, se pega el enlace y el fragmento, o se carga un archivo de Word (`.docx`) o de texto de la computadora. El ID se genera a partir del título y cumple `[a-z0-9-]+`.
 - Los datos personales de terceros no entran en el repositorio, que es público. Una fuente con datos de una persona real se añade en vivo durante la demo y no se deja precargada.
+- Citar es capturar: la fuente guarda el fragmento literal tal como estaba al tomarlo, el enlace al original y la fecha de consulta. El documento no depende de que la página siga igual. La versión web ya registra la fecha de consulta y, en los archivos de la computadora, el nombre del archivo. Queda pendiente guardar una copia completa del documento y una huella que pruebe que el fragmento no cambió.
 - Una fuente puede traer fecha y hecho; con ellos entra en la cronología.
 - En la app para Mac esto todavía no existe. `Source` y `DraftyStore` son del integrador; el panel para añadir fuentes es del Modelo A.
 - El texto de un documento real se copia literal. Nadie redacta de memoria el contenido de un documento oficial.

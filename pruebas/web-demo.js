@@ -171,7 +171,8 @@ const server = http.createServer((req, res) => {
   await page.$eval('#draft', e => { e.focus(); e.setSelectionRange(e.value.length, e.value.length); });
   await page.click('#' + webId + ' .cite-button');
   ok('añadir: se puede citar y aparece como nota 3', (await draftValue()).endsWith('[[' + webId + ']]') && (await page.$$eval('.note-ref', b => b.map(x => x.textContent))).join() === '1,2,3');
-  ok('añadir: la lista final muestra origen y enlace', (await page.$$eval('ol.notes .note-origin', n => n.map(x => x.textContent))).pop() === 'Internet · https://example.org/aviso');
+  ok('añadir: la lista final muestra origen y enlace', /^Internet · https:\/\/example\.org\/aviso · consultado el \d{1,2} de [a-z]+ de \d{4}$/.test((await page.$$eval('ol.notes .note-origin', n => n.map(x => x.textContent))).pop()));
+  ok('añadir: el panel muestra la fecha de consulta', /consultado el \d{1,2} de [a-z]+ de \d{4}/.test(await page.$eval('#' + webId + ' .source-meta', e => e.textContent)));
   await page.click('#pres-chrono-toggle');
   ok('añadir: su hecho entra en la cronología', (await page.$$('#pres-chronology tbody tr')).length === 4 && (await page.$eval('#pres-chronology tbody tr:last-child', e => e.textContent)).includes('Se publica el aviso de inicio.'));
   await page.click('#ed-add summary');
@@ -183,7 +184,7 @@ const server = http.createServer((req, res) => {
   await page.waitForFunction(() => document.getElementById('ed-add-excerpt').value.length > 0);
   ok('añadir: lee el archivo de la computadora', await page.evaluate(() => document.getElementById('ed-add-title').value === 'Contrato de suministro' && document.getElementById('ed-add-excerpt').value.startsWith('CLÁUSULA SEXTA.')));
   await page.click('#ed-add-form button[type=submit]');
-  ok('añadir: fuente de mi computadora sin enlace', await page.evaluate(() => { const s = document.getElementById('contrato-de-suministro-1'); return !!s && s.querySelector('.source-origin').textContent === 'Mi computadora' && !s.querySelector('.source-meta a'); }));
+  ok('añadir: fuente de mi computadora sin enlace', await page.evaluate(() => { const s = document.getElementById('contrato-de-suministro-1'); return !!s && s.querySelector('.source-origin').textContent === 'Mi computadora' && !s.querySelector('.source-meta a') && s.getAttribute('data-file') === 'Contrato de suministro.txt' && /cargado el/.test(s.querySelector('.source-meta').textContent); }));
   await page.click('#ed-add summary');
   await page.selectOption('#ed-add-origin', 'drive');
   await page.fill('#ed-add-title', 'Minuta de reunión');
