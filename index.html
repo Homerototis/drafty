@@ -11,85 +11,343 @@
   DraftyCore: token [[id]], IDs de las fuentes y numeración de notas.
 -->
 
-<!-- ESTILOS:INICIO · pantalla e impresión · versión web -->
+<!-- ESTILOS:INICIO · pantalla e impresión -->
 <style>
-  /* Base mínima del esqueleto. */
-  body { margin: 0; font-family: system-ui, sans-serif; line-height: 1.5; }
-  header { padding: 12px 20px; border-bottom: 1px solid #ccc; }
-  header h1 { margin: 0; font-size: 1.1rem; }
-  main { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 20px; }
-  #presentation-pane { grid-column: 1 / -1; border-top: 1px solid #ccc; padding-top: 12px; }
-  #draft { width: 100%; min-height: 260px; box-sizing: border-box; font: inherit; }
-  .source { border: 1px solid #ccc; padding: 8px 12px; margin-bottom: 8px; }
-  .source.is-focused { outline: 3px solid #b8860b; }
+  :root {
+    color-scheme: light dark;
+    --bg: #f5f5f7;
+    --panel: #ffffff;
+    --text: #1d1d1f;
+    --muted: #6e6e73;
+    --line: #d2d2d7;
+    --accent: #0066cc;
+    --accent-soft: rgba(0, 102, 204, 0.12);
+    --warn: #b25000;
+    --radius: 10px;
+    --ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1e;
+      --panel: #2c2c2e;
+      --text: #f5f5f7;
+      --muted: #a1a1a6;
+      --line: #48484a;
+      --accent: #4da3ff;
+      --accent-soft: rgba(77, 163, 255, 0.2);
+      --warn: #ffb340;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.5 var(--ui);
+  }
+
+  .app-header {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+  }
+  .app-header h1 { margin: 0; font-size: 1.05rem; font-weight: 600; }
+  .app-header p { margin: 0; color: var(--muted); font-size: 0.85rem; }
+
+  #app {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(280px, 1fr) minmax(240px, 320px) minmax(380px, 1.25fr);
+    gap: 1px;
+    background: var(--line);
+  }
+  .pane {
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    padding: 16px;
+    overflow: auto;
+  }
+  .pane > h2 {
+    margin: 0 0 10px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  button, select, textarea { font: inherit; color: inherit; }
+  button {
+    padding: 5px 12px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: var(--panel);
+    cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  button:focus-visible, select:focus-visible, textarea:focus-visible, .source:focus-visible {
+    outline: 3px solid var(--accent);
+    outline-offset: 1px;
+  }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  @media (prefers-color-scheme: dark) { button.primary { color: #00213f; } }
+  select {
+    padding: 4px 8px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: var(--panel);
+  }
+
+  /* Editor */
+  #draft {
+    flex: 1;
+    min-height: 240px;
+    width: 100%;
+    padding: 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel);
+    resize: none;
+    line-height: 1.6;
+  }
+  .hint { margin: 8px 0 0; color: var(--muted); font-size: 0.85rem; }
+
+  /* Fuentes */
+  .source {
+    margin: 0 0 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--panel);
+    scroll-margin: 16px;
+  }
+  .source.is-focused {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+  .source-title { margin: 0; font-size: 0.95rem; font-weight: 600; }
+  .source-page { margin: 0 0 6px; color: var(--muted); font-size: 0.8rem; }
+  .source-excerpt { margin: 0 0 10px; }
+
+  /* Presentación */
+  .pres-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    margin-bottom: 10px;
+  }
+  .pres-toolbar label { display: inline-flex; align-items: center; gap: 6px; font-size: 0.9rem; }
+  .pres-status { min-height: 1.4em; margin: 0 0 10px; font-size: 0.9rem; color: var(--muted); }
+  .pres-status.is-error { color: var(--warn); }
+  .pres-proposal {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--accent);
+    border-radius: var(--radius);
+    background: var(--accent-soft);
+    font-size: 0.9rem;
+  }
+  .pres-proposal p { margin: 0; flex: 1 1 220px; }
+
+  /* La hoja es un documento: fondo blanco y tinta oscura también en modo oscuro. */
+  .sheet {
+    color-scheme: light;
+    padding: 40px 44px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: #fff;
+    color: #111;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+  }
+  .sheet h3 { margin: 0 0 4px; text-align: center; font-size: 1.15em; letter-spacing: 0.06em; }
+  .sheet .sheet-sub { margin: 0 0 22px; text-align: center; color: #555; font-size: 0.85em; }
+  .sheet h4 { margin: 22px 0 8px; font-size: 0.95em; letter-spacing: 0.05em; text-transform: uppercase; }
+  .sheet p.para { margin: 0 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .sheet .empty { color: #666; font-style: italic; }
+
+  .sheet.style-clasico { font: 16px/1.65 Georgia, "Times New Roman", serif; }
+  .sheet.style-clasico p.para { text-align: justify; text-indent: 2em; }
+  .sheet.style-moderno { font: 15px/1.6 var(--ui); }
+  .sheet.style-moderno h3 { text-align: left; letter-spacing: 0; font-size: 1.3em; }
+  .sheet.style-moderno .sheet-sub { text-align: left; }
+  .sheet.style-moderno h4 { color: #0a4f9e; }
+
+  /* Superíndice sin alterar el interlineado y con área de clic real. */
+  .sheet sup { position: relative; top: -0.45em; vertical-align: baseline; font-size: 0.75em; line-height: 1; }
+  .sheet button.note-ref,
+  .sheet button.source-link {
+    padding: 0;
+    border: 0;
+    border-radius: 3px;
+    background: none;
+    color: #0a4f9e;
+    font: inherit;
+    text-align: left;
+  }
+  .sheet button.note-ref { display: inline-block; min-width: 1.2em; padding: 1px 2px; font-weight: 600; line-height: 1.2; text-align: center; text-indent: 0; }
+  .sheet button.note-ref:hover,
+  .sheet button.source-link:hover { text-decoration: underline; }
+  .sheet .token-unknown {
+    padding: 0 3px;
+    border-radius: 3px;
+    background: #fde8d0;
+    color: #7a3600;
+    font-family: ui-monospace, Menlo, monospace;
+    font-size: 0.85em;
+  }
+
+  .sheet table.chronology { width: 100%; margin: 0 0 14px; border-collapse: collapse; font-size: 0.92em; }
+  .sheet table.chronology caption {
+    padding: 0 0 6px;
+    text-align: left;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    font-size: 0.9em;
+  }
+  .sheet table.chronology th,
+  .sheet table.chronology td {
+    padding: 6px 8px;
+    border: 1px solid #bbb;
+    text-align: left;
+    vertical-align: top;
+    text-indent: 0;
+  }
+  .sheet table.chronology th { background: #f0f0f0; }
+  .sheet table.chronology td:first-child { white-space: nowrap; }
+
+  .sheet ol.notes { margin: 0; padding-left: 1.6em; font-size: 0.9em; }
+  .sheet ol.notes li { margin-bottom: 6px; }
+  .sheet ol.notes .note-excerpt { display: block; color: #444; }
+
+  @media (max-width: 1000px) {
+    html, body { height: auto; }
+    #app { display: block; }
+    .pane { overflow: visible; border-bottom: 1px solid var(--line); }
+    #draft { min-height: 300px; }
+  }
+
+  @page { margin: 2.5cm; }
+  @media print {
+    html, body { height: auto; background: #fff; }
+    .app-header, #editor-pane, #source-pane, .pres-toolbar, .pres-status, .pres-proposal, #presentation-pane > h2 { display: none !important; }
+    #app { display: block; background: none; }
+    .pane { display: block; padding: 0; overflow: visible; background: none; }
+    .sheet { padding: 0; border: 0; border-radius: 0; box-shadow: none; }
+    .sheet button.note-ref, .sheet button.source-link { color: #000; }
+    .sheet h4, .sheet table.chronology caption { break-after: avoid; }
+    .sheet table.chronology tr, .sheet ol.notes li { break-inside: avoid; }
+  }
 </style>
 <!-- ESTILOS:FIN -->
 
 </head>
 <body>
 
-<header>
+<header class="app-header">
   <h1>Drafty</h1>
+  <p>Editor jurídico con fuentes a la vista · versión web · caso ficticio</p>
 </header>
 
 <main id="app">
 
-<!-- EDITOR:INICIO · marcado · versión web -->
-<section id="editor-pane" aria-label="Borrador">
+<!-- EDITOR:INICIO · marcado -->
+<section id="editor-pane" class="pane" aria-label="Borrador">
   <h2>Borrador</h2>
-  <textarea id="draft" spellcheck="true">PRIMERO. El 6 de mayo la autoridad requirió a mi representada para que, en un plazo de tres días hábiles, exhibiera el documento que acredita su personalidad. [[oficio-1]]
+  <textarea id="draft" spellcheck="true" aria-describedby="ed-hint">PRIMERO. El 6 de mayo la autoridad requirió a mi representada para que, en un plazo de tres días hábiles, exhibiera el documento que acredita su personalidad. [[oficio-1]]
 
 SEGUNDO. La respuesta al requerimiento se presentó dentro del plazo concedido.
 
 TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al estimar que no constaba en el expediente. [[resolucion-1]]</textarea>
+  <p id="ed-hint" class="hint">Coloca el cursor donde quieras la cita y pulsa «Citar aquí» en una fuente. Separa los párrafos con una línea en blanco.</p>
 </section>
 
-<aside id="source-pane" aria-label="Fuentes">
+<aside id="source-pane" class="pane" aria-label="Fuentes">
   <h2>Fuentes</h2>
   <article class="source" id="oficio-1" data-page="1" tabindex="-1">
     <h3 class="source-title">Oficio de requerimiento · anexo 1</h3>
+    <p class="source-page">Página 1</p>
     <p class="source-excerpt">Oficio del 6 de mayo. Se requiere a la promovente para que, en un plazo de tres días hábiles, exhiba el documento que acredite su personalidad.</p>
+    <button type="button" class="cite-button" data-cite="oficio-1">Citar aquí</button>
   </article>
   <article class="source" id="acuse-1" data-page="1" tabindex="-1">
     <h3 class="source-title">Acuse de recepción · anexo 2</h3>
+    <p class="source-page">Página 1</p>
     <p class="source-excerpt">Recibido el 9 de mayo. Respuesta al requerimiento.</p>
+    <button type="button" class="cite-button" data-cite="acuse-1">Citar aquí</button>
   </article>
   <article class="source" id="resolucion-1" data-page="2" tabindex="-1">
     <h3 class="source-title">Resolución · anexo 3</h3>
+    <p class="source-page">Página 2</p>
     <p class="source-excerpt">Resolución del 12 de mayo. Se tiene por no presentada la respuesta al requerimiento, por no constar en el expediente.</p>
+    <button type="button" class="cite-button" data-cite="resolucion-1">Citar aquí</button>
   </article>
 </aside>
 <!-- EDITOR:FIN · marcado -->
 
-<!-- ─────────────────────────────────────────────────────────── -->
-<!-- ─────────────────────────────────────────────────────────── -->
-
-<!-- PRESENTACION:INICIO · marcado · versión web -->
-<section id="presentation-pane" aria-label="Vista de demanda">
+<!-- PRESENTACION:INICIO · marcado -->
+<section id="presentation-pane" class="pane" aria-label="Vista de demanda">
   <h2>Vista de demanda</h2>
-  <p>Pendiente: aquí va la demanda maquetada, con notas numeradas y cronología.</p>
+  <div class="pres-toolbar">
+    <label>Estilo
+      <select id="pres-style">
+        <option value="clasico">Clásico</option>
+        <option value="moderno">Moderno</option>
+      </select>
+    </label>
+    <button type="button" id="pres-chrono-toggle">Insertar cronología</button>
+    <label id="pres-chrono-where" hidden>Después del párrafo
+      <select id="pres-chrono-after"></select>
+    </label>
+    <button type="button" id="pres-suggest">Sugerir presentación</button>
+    <button type="button" id="pres-print" class="primary">Guardar como PDF</button>
+  </div>
+  <div id="pres-proposal" class="pres-proposal" hidden>
+    <p id="pres-proposal-text"></p>
+    <button type="button" id="pres-proposal-apply" class="primary">Aplicar</button>
+    <button type="button" id="pres-proposal-dismiss">Descartar</button>
+  </div>
+  <p id="pres-status" class="pres-status" role="status" aria-live="polite"></p>
+  <article id="pres-document" class="sheet style-clasico" aria-label="Demanda maquetada"></article>
 </section>
 <!-- PRESENTACION:FIN · marcado -->
 
 </main>
 
-<!-- ─────────────────────────────────────────────────────────── -->
-<!-- El script EDITOR va antes que el script PRESENTACION.       -->
-<!-- ─────────────────────────────────────────────────────────── -->
+<!-- El script EDITOR va antes que el script PRESENTACION. -->
 
-<!-- EDITOR:INICIO · script · versión web -->
+<!-- EDITOR:INICIO · script -->
 <script>
 (function () {
   'use strict';
 
-  // Versión mínima del contrato. Falta Citar aquí, el cursor y el retorno.
-
   var draft = document.getElementById('draft');
   var sourcePane = document.getElementById('source-pane');
 
+  function sourceNodes() {
+    return Array.prototype.slice.call(sourcePane.querySelectorAll('.source'));
+  }
+
   function readSources() {
-    var nodes = sourcePane.querySelectorAll('.source');
-    return Array.prototype.map.call(nodes, function (el) {
+    return sourceNodes().map(function (el) {
       return {
         id: el.id,
         title: el.querySelector('.source-title').textContent.trim(),
@@ -103,42 +361,375 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     document.dispatchEvent(new CustomEvent('drafty:draftchange'));
   }
 
+  // Inserta el token en la selección del borrador, deja el cursor justo
+  // después y devuelve el foco al borrador.
+  function cite(id) {
+    var token = '[[' + id + ']]';
+    var start = draft.selectionStart;
+    var end = draft.selectionEnd;
+    var before = draft.value;
+    draft.focus();
+    draft.setSelectionRange(start, end);
+    // insertText conserva el deshacer del navegador y dispara «input».
+    var inserted = false;
+    try { inserted = document.execCommand('insertText', false, token); } catch (error) { inserted = false; }
+    if (!inserted || draft.value === before) {
+      draft.setRangeText(token, start, end, 'end');
+      notifyDraftChange();
+    }
+  }
+
   function openSource(id) {
     var target = null;
-    Array.prototype.forEach.call(sourcePane.querySelectorAll('.source'), function (el) {
+    sourceNodes().forEach(function (el) {
       var match = el.id === id;
       el.classList.toggle('is-focused', match);
       if (match) { target = el; }
     });
     if (!target) { return false; }
     target.scrollIntoView({ block: 'nearest' });
-    target.focus();
+    target.focus({ preventScroll: true });
     return true;
   }
+
+  sourcePane.addEventListener('mousedown', function (event) {
+    // Evita que el clic en el botón le quite la selección visible al borrador.
+    if (event.target.closest('.cite-button')) { event.preventDefault(); }
+  });
+  sourcePane.addEventListener('click', function (event) {
+    var button = event.target.closest('.cite-button');
+    if (button) { cite(button.getAttribute('data-cite')); }
+  });
+  draft.addEventListener('input', notifyDraftChange);
 
   window.drafty = {
     getDraft: function () {
       return { text: draft.value, sources: readSources() };
     },
-    openSource: openSource
+    openSource: openSource,
+    cite: cite
   };
-
-  draft.addEventListener('input', notifyDraftChange);
 })();
 </script>
 <!-- EDITOR:FIN · script -->
 
-<!-- ─────────────────────────────────────────────────────────── -->
-<!-- ─────────────────────────────────────────────────────────── -->
-
-<!-- PRESENTACION:INICIO · script · versión web -->
+<!-- PRESENTACION:INICIO · script -->
 <script>
 (function () {
   'use strict';
 
-  // Pendiente. Lee el borrador con window.drafty.getDraft(),
-  // vuelve a renderizar al recibir drafty:draftchange en document y llama a
-  // window.drafty.openSource(id) al pulsar una nota o una fila de cronología.
+  var ENDPOINT = 'http://localhost:8787/sugerir';
+  var TIMEOUT_MS = 10000;
+  var STYLES = [
+    { id: 'clasico', label: 'Clásico' },
+    { id: 'moderno', label: 'Moderno' }
+  ];
+  // Hechos de la cronología, cada uno con el ID de su fuente.
+  var CHRONOLOGY = [
+    { date: '6 de mayo', summary: 'La autoridad requiere acreditar la personalidad en tres días hábiles.', sourceId: 'oficio-1' },
+    { date: '9 de mayo', summary: 'Se presenta la respuesta al requerimiento.', sourceId: 'acuse-1' },
+    { date: '12 de mayo', summary: 'La autoridad tiene por no presentada la respuesta.', sourceId: 'resolucion-1' }
+  ];
+
+  // Estado de la presentación. Nunca se escribe en el borrador.
+  var state = { style: 'clasico', chronologyAfter: null, proposal: null };
+
+  var doc = document.getElementById('pres-document');
+  var styleSelect = document.getElementById('pres-style');
+  var chronoToggle = document.getElementById('pres-chrono-toggle');
+  var chronoWhere = document.getElementById('pres-chrono-where');
+  var chronoAfter = document.getElementById('pres-chrono-after');
+  var suggestButton = document.getElementById('pres-suggest');
+  var printButton = document.getElementById('pres-print');
+  var statusLine = document.getElementById('pres-status');
+  var proposalBox = document.getElementById('pres-proposal');
+  var proposalText = document.getElementById('pres-proposal-text');
+
+  function el(tag, className, text) {
+    var node = document.createElement(tag);
+    if (className) { node.className = className; }
+    if (text !== undefined) { node.textContent = text; }
+    return node;
+  }
+
+  // Párrafos separados por una línea en blanco, numerados desde 0.
+  function splitParagraphs(text) {
+    var result = [];
+    var current = [];
+    text.replace(/\r\n/g, '\n').split('\n').forEach(function (line) {
+      if (/^[ \t]*$/.test(line)) {
+        if (current.length) { result.push(current.join('\n')); current = []; }
+      } else {
+        current.push(line);
+      }
+    });
+    if (current.length) { result.push(current.join('\n')); }
+    return result;
+  }
+
+  // Notas por orden de primera aparición; un ID repetido reutiliza su número.
+  function interpret(draft) {
+    var byId = {};
+    draft.sources.forEach(function (source) { byId[source.id] = source; });
+    var numbers = {};
+    var notes = [];
+    var paragraphs = splitParagraphs(draft.text).map(function (paragraph) {
+      var segments = [];
+      var pattern = /\[\[([a-z0-9-]+)\]\]/g;
+      var last = 0;
+      var match;
+      while ((match = pattern.exec(paragraph)) !== null) {
+        var before = paragraph.slice(last, match.index);
+        var id = match[1];
+        var known = Object.prototype.hasOwnProperty.call(byId, id);
+        // La llamada de nota va pegada a la palabra anterior.
+        if (known) { before = before.replace(/[ \t]+$/, ''); }
+        if (before) { segments.push({ kind: 'text', text: before }); }
+        if (known) {
+          if (!numbers[id]) {
+            notes.push({ number: notes.length + 1, source: byId[id] });
+            numbers[id] = notes.length;
+          }
+          segments.push({ kind: 'note', number: numbers[id], source: byId[id] });
+        } else {
+          segments.push({ kind: 'unknown', token: match[0] });
+        }
+        last = pattern.lastIndex;
+      }
+      if (last < paragraph.length) { segments.push({ kind: 'text', text: paragraph.slice(last) }); }
+      return segments;
+    });
+    return { paragraphs: paragraphs, notes: notes, sourcesById: byId };
+  }
+
+  function sourceLabel(source) {
+    return source.title + ', p. ' + source.page;
+  }
+
+  function sourceButton(source, className, text, label) {
+    var button = el('button', className, text);
+    button.type = 'button';
+    button.setAttribute('data-source-id', source.id);
+    if (label) { button.setAttribute('aria-label', label); }
+    return button;
+  }
+
+  function chronologyTable(sourcesById) {
+    var table = el('table', 'chronology');
+    table.id = 'pres-chronology';
+    table.appendChild(el('caption', '', 'Cronología de hechos'));
+    var head = table.createTHead().insertRow();
+    ['Fecha', 'Hecho', 'Fuente'].forEach(function (title) {
+      var th = el('th', '', title);
+      th.scope = 'col';
+      head.appendChild(th);
+    });
+    var body = table.createTBody();
+    CHRONOLOGY.forEach(function (fact) {
+      var row = body.insertRow();
+      row.insertCell().textContent = fact.date;
+      row.insertCell().textContent = fact.summary;
+      var cell = row.insertCell();
+      var source = sourcesById[fact.sourceId];
+      // Se valida el ID antes de enlazar.
+      if (source) {
+        cell.appendChild(sourceButton(source, 'source-link', sourceLabel(source)));
+      } else {
+        cell.appendChild(el('span', 'token-unknown', fact.sourceId));
+      }
+    });
+    return table;
+  }
+
+  function render() {
+    var draft = window.drafty.getDraft();
+    var view = interpret(draft);
+    var count = view.paragraphs.length;
+
+    if (state.chronologyAfter !== null && count > 0 && state.chronologyAfter > count - 1) {
+      state.chronologyAfter = count - 1;
+    }
+
+    doc.className = 'sheet style-' + state.style;
+    doc.textContent = '';
+    doc.appendChild(el('h3', '', 'ESCRITO DE DEMANDA'));
+    doc.appendChild(el('p', 'sheet-sub', 'Caso ficticio para demostración'));
+    doc.appendChild(el('h4', '', 'Hechos'));
+
+    if (count === 0) {
+      doc.appendChild(el('p', 'empty', 'El borrador está vacío.'));
+    }
+    var chronologyPlaced = false;
+    view.paragraphs.forEach(function (segments, index) {
+      var p = el('p', 'para');
+      segments.forEach(function (segment) {
+        if (segment.kind === 'text') {
+          p.appendChild(document.createTextNode(segment.text));
+        } else if (segment.kind === 'note') {
+          var sup = el('sup');
+          sup.appendChild(sourceButton(
+            segment.source, 'note-ref', String(segment.number),
+            'Nota ' + segment.number + ': ' + sourceLabel(segment.source)
+          ));
+          p.appendChild(sup);
+        } else {
+          var mark = el('span', 'token-unknown', segment.token);
+          mark.title = 'Esta cita no corresponde a ninguna fuente.';
+          p.appendChild(mark);
+        }
+      });
+      doc.appendChild(p);
+      if (state.chronologyAfter === index) {
+        doc.appendChild(chronologyTable(view.sourcesById));
+        chronologyPlaced = true;
+      }
+    });
+    if (state.chronologyAfter !== null && !chronologyPlaced) {
+      doc.appendChild(chronologyTable(view.sourcesById));
+    }
+
+    if (view.notes.length) {
+      doc.appendChild(el('h4', '', 'Notas'));
+      var list = el('ol', 'notes');
+      view.notes.forEach(function (note) {
+        var item = el('li');
+        item.appendChild(sourceButton(note.source, 'source-link', sourceLabel(note.source) + '.'));
+        item.appendChild(el('span', 'note-excerpt', '«' + note.source.excerpt + '»'));
+        list.appendChild(item);
+      });
+      doc.appendChild(list);
+    }
+
+    renderControls(count);
+  }
+
+  function renderControls(count) {
+    var hasChronology = state.chronologyAfter !== null;
+    styleSelect.value = state.style;
+    chronoToggle.textContent = hasChronology ? 'Quitar cronología' : 'Insertar cronología';
+    chronoWhere.hidden = !hasChronology || count === 0;
+    chronoAfter.textContent = '';
+    for (var index = 0; index < count; index += 1) {
+      var option = el('option', '', String(index + 1));
+      option.value = String(index);
+      chronoAfter.appendChild(option);
+    }
+    if (hasChronology && count > 0) { chronoAfter.value = String(state.chronologyAfter); }
+
+    proposalBox.hidden = state.proposal === null;
+    if (state.proposal) {
+      proposalText.textContent = 'Propuesta: estilo ' + styleLabel(state.proposal.style) +
+        ', con la cronología después del párrafo ' + (state.proposal.chronologyAfterParagraph + 1) + '.';
+    }
+  }
+
+  function styleLabel(id) {
+    var found = STYLES.filter(function (style) { return style.id === id; })[0];
+    return found ? found.label : id;
+  }
+
+  function setStatus(message, isError) {
+    statusLine.textContent = message;
+    statusLine.classList.toggle('is-error', Boolean(isError));
+  }
+
+  function isValidProposal(data, request) {
+    return Boolean(data) &&
+      typeof data.style === 'string' &&
+      request.styles.indexOf(data.style) !== -1 &&
+      Number.isInteger(data.chronologyAfterParagraph) &&
+      data.chronologyAfterParagraph >= 0 &&
+      data.chronologyAfterParagraph < request.paragraphCount;
+  }
+
+  function suggest() {
+    var draft = window.drafty.getDraft();
+    var request = {
+      text: draft.text,
+      sourceIds: draft.sources.map(function (source) { return source.id; }),
+      styles: STYLES.map(function (style) { return style.id; }),
+      paragraphCount: splitParagraphs(draft.text).length
+    };
+    if (request.paragraphCount === 0) {
+      setStatus('Escribe al menos un párrafo antes de pedir una propuesta.', true);
+      return;
+    }
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, TIMEOUT_MS);
+    state.proposal = null;
+    suggestButton.disabled = true;
+    setStatus('Consultando la propuesta…');
+    render();
+
+    fetch(ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+      signal: controller.signal
+    }).then(function (response) {
+      if (!response.ok) { throw new Error('estado ' + response.status); }
+      return response.json();
+    }).then(function (data) {
+      if (!isValidProposal(data, request)) { throw new Error('respuesta no válida'); }
+      state.proposal = { style: data.style, chronologyAfterParagraph: data.chronologyAfterParagraph };
+      setStatus('Revisa la propuesta antes de aplicarla.');
+    }).catch(function (error) {
+      var reason = error && error.name === 'AbortError' ? 'tardó más de 10 segundos' :
+        (error && /^estado|^respuesta/.test(error.message) ? error.message : 'no hay conexión con el servicio');
+      setStatus('No se pudo obtener una propuesta (' + reason + '). Puedes elegir el estilo e insertar la cronología a mano.', true);
+    }).then(function () {
+      clearTimeout(timer);
+      suggestButton.disabled = false;
+      render();
+    });
+  }
+
+  doc.addEventListener('click', function (event) {
+    var button = event.target.closest('button[data-source-id]');
+    if (!button) { return; }
+    var opened = window.drafty.openSource(button.getAttribute('data-source-id'));
+    if (!opened) { setStatus('Esa fuente ya no está disponible.', true); }
+  });
+
+  styleSelect.addEventListener('change', function () {
+    state.style = styleSelect.value;
+    render();
+  });
+  chronoToggle.addEventListener('click', function () {
+    if (state.chronologyAfter === null) {
+      var count = splitParagraphs(window.drafty.getDraft().text).length;
+      state.chronologyAfter = Math.max(count - 1, 0);
+      setStatus('Cronología insertada.');
+    } else {
+      state.chronologyAfter = null;
+      setStatus('Cronología retirada.');
+    }
+    render();
+  });
+  chronoAfter.addEventListener('change', function () {
+    state.chronologyAfter = Number(chronoAfter.value);
+    render();
+  });
+  suggestButton.addEventListener('click', suggest);
+  document.getElementById('pres-proposal-apply').addEventListener('click', function () {
+    if (!state.proposal) { return; }
+    var count = splitParagraphs(window.drafty.getDraft().text).length;
+    // El borrador pudo cambiar mientras se revisaba la propuesta.
+    state.style = state.proposal.style;
+    state.chronologyAfter = Math.min(state.proposal.chronologyAfterParagraph, Math.max(count - 1, 0));
+    state.proposal = null;
+    setStatus('Propuesta aplicada.');
+    render();
+  });
+  document.getElementById('pres-proposal-dismiss').addEventListener('click', function () {
+    state.proposal = null;
+    setStatus('Propuesta descartada.');
+    render();
+  });
+  printButton.addEventListener('click', function () { window.print(); });
+
+  document.addEventListener('drafty:draftchange', render);
+  render();
 })();
 </script>
 <!-- PRESENTACION:FIN · script -->

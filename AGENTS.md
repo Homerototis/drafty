@@ -23,7 +23,7 @@ Cada agente trabaja en su rama y solo dentro de sus carpetas.
 
 | Rol | Agente | Rama | Qué le pertenece | Entrega |
 | --- | --- | --- | --- | --- |
-| Integrador | Claude | `main` | `Package.swift`, `Sources/DraftyCore/`, `Sources/Drafty/App/`, `Tests/`, `index.html` y este documento | Fija el punto de partida, registra cambios de contrato, integra las ramas y prueba la demo completa. Construye la versión web. |
+| Integrador | Claude | `main` | `Package.swift`, `Sources/DraftyCore/`, `Sources/Drafty/App/`, `Tests/`, `index.html`, `pruebas/` y este documento | Fija el punto de partida, registra cambios de contrato, integra las ramas y prueba la demo completa. Construye la versión web. |
 | Modelo A · Editor | Codex | `drafty/editor` | `Sources/Drafty/Editor/` | Borrador, panel con las tres fuentes ficticias, botón «Citar aquí» y retorno al fragmento citado. Conserva el cursor al pulsar el botón y los identificadores de las fuentes al editar. |
 | Modelo B · Presentación | Muse | `drafty/presentacion` | `Sources/Drafty/Presentacion/` | Vista de demanda, notas numeradas y enlazadas, cronología con referencias y exportación a PDF. Incorpora la propuesta de IA si el endpoint está disponible dentro del plazo. |
 | Modelo C · Apoyo | Gemini | `drafty/apoyo` | `servidor/` | Endpoint de IA para «Sugerir presentación», publicado antes del minuto 100. Revisa las entregas de A y B contra el contrato y pasa los hallazgos al integrador. Compila y abre la app en la Mac después de cada integración. |
@@ -70,6 +70,7 @@ Que la app sea ligera en RAM es una meta del producto, no un detalle de pulido.
 | `Sources/Drafty/Presentacion/` | Modelo B | `PresentationPane` y lo que necesite para la demanda, la cronología y el PDF. |
 | `servidor/` | Modelo C | `sugerir.js`, el endpoint de IA. |
 | `index.html` | Integrador | La versión web completa. |
+| `pruebas/` | Integrador | `web-demo.js`, que recorre la prueba final sobre la versión web en un navegador sin ventana. |
 
 El esqueleto ya trae una versión mínima de cada vista: se puede escribir en el borrador, ver las fuentes y abrir una fuente desde la lista de notas. Cada dueño sustituye la suya por la completa. `RootView` espera que existan `EditorPane`, `SourcePane` y `PresentationPane`, sin parámetros; esos tres nombres no cambian.
 
@@ -153,6 +154,8 @@ Modelo B:
 - Muestra los tokens `unknown` como texto marcado y sin enlace.
 - No escribe en `store.text`. El estilo elegido y la posición de la cronología viven en el estado de la presentación, no en el borrador.
 - Toma los tres hechos de la cronología de `DemoCase.chronology`.
+- La llamada de nota va pegada a la palabra anterior: al dibujar, se descartan los espacios que haya justo antes de un token conocido. La versión web ya lo hace así.
+- Los estilos disponibles se llaman `clasico` y `moderno`, igual que en la versión web.
 - El PDF contiene solo la demanda: el argumento, la cronología y las notas con el título y la página de cada fuente, para que la referencia siga siendo útil en papel.
 
 ## Ramas y entregas
@@ -331,9 +334,9 @@ Se recorre en la app para Mac. La versión web pasa los pasos 1 a 4, con la impr
 | Plataforma | Dos versiones: app nativa para Mac en SwiftUI, que es la principal, y versión web en `index.html`. |
 | Núcleo `DraftyCore` | Hecho. 16 pruebas pasan con Swift 6.0 en Linux. |
 | App SwiftUI | El esqueleto compila y abre la ventana en la Mac de Homero. |
-| Versión web | Esqueleto con la interfaz mínima. Pendiente de implementar. |
+| Versión web | Completa: citar en el cursor, notas enlazadas, cronología, estilos, propuesta de IA con salida manual e impresión a PDF. Pasa `pruebas/web-demo.js`. Falta probar «Sugerir presentación» contra el endpoint real. |
 | Repositorio remoto | https://github.com/Homerototis/drafty |
-| Minuto 0 | Pendiente. |
+| Minuto 0 | 11 de diciembre, 18:46 UTC. El minuto 115 cae a las 20:41 UTC y el 180 a las 21:46 UTC. |
 | Editor | Versión mínima en el esqueleto. Pendiente de implementar. |
 | Presentación | Versión mínima en el esqueleto. Pendiente de implementar. |
 | Endpoint de IA | Asignado al Modelo C. Proveedor y clave pendientes de Homero. |
@@ -349,6 +352,7 @@ El integrador copia aquí cada entrega recibida.
 | --- | --- | --- | --- | --- |
 | `f811c04` | Claude | Esqueleto web: las tres fuentes y la interfaz mínima `window.drafty`. | Abrir `index.html` y ejecutar `drafty.getDraft()` en la consola. | Ninguno. |
 | «Base SwiftUI» | Claude | Núcleo con el contrato en código y sus pruebas. Esqueleto de la app con las tres columnas. | `swift test` y `swift run Drafty`. | Ninguno. Homero la compiló y abrió en su Mac. |
+| «Versión web completa» | Claude | La demo entera en `index.html`: citar, volver al fragmento, cronología, estilos, propuesta de IA e impresión. | `node pruebas/web-demo.js`, o abrir `index.html` y seguir la prueba final. | La propuesta de IA solo se ha probado contra un endpoint simulado. |
 
 ## Cambios de contrato
 

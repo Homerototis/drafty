@@ -1,0 +1,196 @@
+// Recorre la prueba final de la demo sobre la versión web, en un navegador sin
+// ventana. Necesita Node y Playwright (npm install playwright), y el puerto
+// 8787 libre, porque levanta un endpoint de IA simulado.
+//
+//   node pruebas/web-demo.js
+//
+const { chromium } = require('playwright');
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const os = require('os');
+const URL = 'file://' + path.resolve(__dirname, '..', 'index.html');
+const OUT = fs.mkdtempSync(path.join(os.tmpdir(), 'drafty-web-'));
+let failed = 0;
+function ok(name, cond, extra) { if (!cond) failed++; console.log((cond ? 'ok   ' : 'FAIL ') + name + (cond ? '' : '  → ' + JSON.stringify(extra))); }
+
+let mode = 'valid';
+let lastRequest = null;
+const server = http.createServer((req, res) => {
+  const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
+  if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
+  let body = ''; req.on('data', c => body += c); req.on('end', () => {
+    lastRequest = JSON.parse(body);
+    if (mode === '502') { res.writeHead(502, cors); return res.end('{}'); }
+    if (mode === 'slow') { return; }
+    const payload = mode === 'valid' ? { style: 'moderno', chronologyAfterParagraph: 1 }
+      : mode === 'badstyle' ? { style: 'barroco', chronologyAfterParagraph: 1 }
+      : mode === 'badpara' ? { style: 'moderno', chronologyAfterParagraph: 9 }
+      : 'nada';
+    res.writeHead(200, { ...cors, 'Content-Type': 'application/json' }); res.end(JSON.stringify(payload));
+  });
+});
+
+(async () => {
+  await new Promise(r => server.listen(8787, r));
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const errors = []; const requests = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('request', r => requests.push(r.url()));
+  await page.goto(URL);
+  await page.evaluate(() => { window.__events = 0; document.addEventListener('drafty:draftchange', () => window.__events++); });
+  const draftValue = () => page.$eval('#draft', e => e.value);
+  const original = await draftValue();
+
+  // Estado inicial
+  ok('inicial: dos notas en orden', JSON.stringify(await page.$$eval('.note-ref', b => b.map(x => x.textContent + ':' + x.dataset.sourceId))) === '["1:oficio-1","2:resolucion-1"]');
+  ok('inicial: lista de notas con título y página', (await page.$$eval('ol.notes li button', b => b.map(x => x.textContent))).join('|') === 'Oficio de requerimiento · anexo 1, p. 1.|Resolución · anexo 3, p. 2.');
+  ok('inicial: sin cronología', await page.$('#pres-chronology') === null);
+  ok('inicial: propuesta y selector de párrafo ocultos de verdad', await page.evaluate(() => ['pres-proposal', 'pres-chrono-where'].every(id => getComputedStyle(document.getElementById(id)).display === 'none')));
+  ok('inicial: la llamada de nota va pegada al texto', await page.$eval('#pres-document p.para', e => e.textContent.endsWith('personalidad.1')));
+
+  // 1. Escribir en medio y citar el acuse al final de la frase
+  const anchor = 'dentro del plazo concedido.';
+  const pos = original.indexOf(anchor) + anchor.length;
+  await page.$eval('#draft', (e, p) => { e.focus(); e.setSelectionRange(p, p); }, pos);
+  const sentence = ' El 9 de mayo se entregó en la oficialía.';
+  await page.keyboard.type(sentence);
+  const evBefore = await page.evaluate(() => window.__events);
+  await page.click('#acuse-1 .cite-button');
+  const afterCite = await draftValue();
+  const expected = original.slice(0, pos) + sentence + '[[acuse-1]]' + original.slice(pos);
+  ok('1: token en el cursor', afterCite === expected, afterCite);
+  ok('1: cursor justo después del token', await page.$eval('#draft', e => e.selectionStart === e.selectionEnd && e.selectionStart) === pos + sentence.length + '[[acuse-1]]'.length);
+  ok('1: foco de vuelta en el borrador', await page.evaluate(() => document.activeElement.id) === 'draft');
+  ok('1: un evento por la cita', (await page.evaluate(() => window.__events)) - evBefore === 1, await page.evaluate(() => window.__events) - evBefore);
+  ok('1: IDs de fuentes intactos', JSON.stringify(await page.evaluate(() => window.drafty.getDraft().sources.map(s => s.id))) === '["oficio-1","acuse-1","resolucion-1"]');
+  await page.keyboard.type(' Sigo escribiendo.');
+  ok('1: se puede seguir escribiendo tras la cita', (await draftValue()).includes('[[acuse-1]] Sigo escribiendo.'));
+  ok('1: notas renumeradas por aparición', JSON.stringify(await page.$$eval('.note-ref', b => b.map(x => x.textContent + ':' + x.dataset.sourceId))) === '["1:oficio-1","2:acuse-1","3:resolucion-1"]');
+
+  // 2. Abrir la nota del acuse
+  await page.click('.note-ref[data-source-id="acuse-1"]');
+  ok('2: enfoca el acuse', await page.evaluate(() => document.activeElement.id) === 'acuse-1');
+  ok('2: solo el acuse resaltado', JSON.stringify(await page.$$eval('.source.is-focused', e => e.map(x => x.id))) === '["acuse-1"]');
+  ok('2: pasaje «Recibido el 9 de mayo»', (await page.$eval('.source.is-focused .source-excerpt', e => e.textContent)).includes('Recibido el 9 de mayo'));
+
+  // 3. Cronología
+  const beforeChrono = await draftValue();
+  await page.click('#pres-chrono-toggle');
+  ok('3: cronología con tres filas', (await page.$$('#pres-chronology tbody tr')).length === 3);
+  ok('3: tras el último párrafo por defecto', await page.evaluate(() => { const t = document.getElementById('pres-chronology'); const paras = [...document.querySelectorAll('#pres-document p.para')]; return t.previousElementSibling === paras[paras.length - 1]; }));
+  await page.selectOption('#pres-chrono-after', '0');
+  ok('3: se mueve tras el párrafo 1', await page.evaluate(() => document.getElementById('pres-chronology').previousElementSibling === document.querySelector('#pres-document p.para')));
+  await page.click('.note-ref[data-source-id="oficio-1"]');
+  await page.click('#pres-chronology button[data-source-id="acuse-1"]');
+  ok('3: la fila abre el acuse', await page.evaluate(() => document.activeElement.id === 'acuse-1' && document.querySelectorAll('.source.is-focused').length === 1));
+  ok('3: la fila muestra título y página', (await page.$eval('#pres-chronology button[data-source-id="acuse-1"]', e => e.textContent)) === 'Acuse de recepción · anexo 2, p. 1');
+  await page.selectOption('#pres-style', 'moderno');
+  ok('3: cambia el estilo', await page.$eval('#pres-document', e => e.classList.contains('style-moderno')));
+  ok('3: el borrador no cambia con la presentación', (await draftValue()) === beforeChrono);
+
+  // 4. Impresión
+  await page.emulateMedia({ media: 'print' });
+  const vis = await page.evaluate(() => Object.fromEntries(['.app-header', '#editor-pane', '#source-pane', '.pres-toolbar', '#pres-document'].map(s => [s, getComputedStyle(document.querySelector(s)).display !== 'none'])));
+  ok('4: al imprimir solo queda la demanda', JSON.stringify(vis) === '{".app-header":false,"#editor-pane":false,"#source-pane":false,".pres-toolbar":false,"#pres-document":true}', vis);
+  await page.pdf({ path: path.join(OUT, 'demanda.pdf'), format: 'A4' });
+  await page.screenshot({ path: path.join(OUT, 'web-print.png'), fullPage: true });
+  await page.emulateMedia({ media: 'screen' });
+
+  // 5. Tokens desconocidos, repetidos y mal formados
+  await page.$eval('#draft', e => { e.focus(); e.select(); });
+  await page.keyboard.type('Uno [[resolucion-1]] dos [[nadie-9]] tres [[resolucion-1]] cuatro [[Acuse-1]].');
+  await page.keyboard.press('Enter'); await page.keyboard.press('Enter');
+  await page.keyboard.type('Cinco [[acuse-1]]');
+  ok('5: número reutilizado', JSON.stringify(await page.$$eval('.note-ref', b => b.map(x => x.textContent))) === '["1","1","2"]');
+  ok('5: token desconocido marcado y sin enlace', await page.evaluate(() => { const m = document.querySelectorAll('.token-unknown'); return m.length === 1 && m[0].textContent === '[[nadie-9]]' && !m[0].closest('button'); }));
+  ok('5: token mal formado queda como texto', (await page.$eval('#pres-document p.para', e => e.textContent)).includes('[[Acuse-1]]'));
+  ok('5: cronología se ajusta al número de párrafos', await page.$('#pres-chronology') !== null && await page.$eval('#pres-chrono-after', e => e.options.length) === 2);
+
+  // 6. Reemplazo de selección, inicio, final y deshacer
+  await page.$eval('#draft', e => { e.focus(); e.select(); });
+  await page.keyboard.type('uno dos tres');
+  await page.$eval('#draft', e => e.setSelectionRange(4, 7));
+  await page.click('#oficio-1 .cite-button');
+  ok('6: sustituye la selección', (await draftValue()) === 'uno [[oficio-1]] tres');
+  await page.keyboard.press('Control+z');
+  ok('6: deshacer retira la cita', (await draftValue()) === 'uno dos tres', await draftValue());
+  await page.$eval('#draft', e => e.setSelectionRange(0, 0));
+  await page.click('#acuse-1 .cite-button');
+  await page.$eval('#draft', e => e.setSelectionRange(e.value.length, e.value.length));
+  await page.click('#resolucion-1 .cite-button');
+  ok('6: inicio y final', (await draftValue()) === '[[acuse-1]]uno dos tres[[resolucion-1]]', await draftValue());
+  await page.focus('#oficio-1 .cite-button');
+  await page.$eval('#draft', e => e.setSelectionRange(11, 11));
+  await page.focus('#oficio-1 .cite-button');
+  await page.keyboard.press('Enter');
+  ok('6: citar con teclado', (await draftValue()) === '[[acuse-1]][[oficio-1]]uno dos tres[[resolucion-1]]' && await page.evaluate(() => document.activeElement.id) === 'draft', await draftValue());
+  ok('6: openSource con ID inexistente devuelve false', await page.evaluate(() => window.drafty.openSource('nope')) === false);
+
+  // 7. Borrador vacío
+  await page.$eval('#draft', e => { e.focus(); e.select(); });
+  await page.keyboard.press('Backspace');
+  ok('7: borrador vacío', await page.$eval('#pres-document', e => e.textContent.includes('El borrador está vacío.')));
+  await page.click('#pres-suggest');
+  ok('7: no pide propuesta sin párrafos', (await page.$eval('#pres-status', e => e.textContent)).includes('al menos un párrafo'));
+
+  // 8. Propuesta de IA
+  await page.reload();
+  const start = await draftValue();
+  mode = 'valid';
+  await page.click('#pres-suggest');
+  await page.waitForSelector('#pres-proposal:not([hidden])');
+  ok('8: petición con las claves del contrato', JSON.stringify(Object.keys(lastRequest)) === '["text","sourceIds","styles","paragraphCount"]' && lastRequest.paragraphCount === 3 && lastRequest.text === start && JSON.stringify(lastRequest.styles) === '["clasico","moderno"]', lastRequest);
+  ok('8: muestra la propuesta sin aplicarla', (await page.$eval('#pres-proposal-text', e => e.textContent)) === 'Propuesta: estilo Moderno, con la cronología después del párrafo 2.' && await page.$('#pres-chronology') === null && await page.$eval('#pres-document', e => e.classList.contains('style-clasico')));
+  await page.screenshot({ path: path.join(OUT, 'web-proposal.png') });
+  await page.click('#pres-proposal-apply');
+  ok('8: aplicar pone estilo y cronología', await page.evaluate(() => document.getElementById('pres-document').classList.contains('style-moderno') && document.getElementById('pres-chronology').previousElementSibling === document.querySelectorAll('#pres-document p.para')[1] && document.getElementById('pres-proposal').hidden));
+  ok('8: el borrador sigue igual', (await draftValue()) === start);
+  await page.reload();
+  await page.click('#pres-suggest'); await page.waitForSelector('#pres-proposal:not([hidden])');
+  await page.click('#pres-proposal-dismiss');
+  ok('8: descartar no cambia nada', await page.evaluate(() => document.getElementById('pres-chronology') === null && document.getElementById('pres-document').classList.contains('style-clasico')));
+  for (const [m, text] of [['badstyle', 'respuesta no válida'], ['badpara', 'respuesta no válida'], ['garbage', 'respuesta no válida'], ['502', 'estado 502']]) {
+    mode = m;
+    await page.click('#pres-suggest');
+    await page.waitForFunction(() => !document.getElementById('pres-suggest').disabled);
+    const status = await page.$eval('#pres-status', e => e.textContent);
+    ok('8: ' + m + ' → aviso y salida manual', status.includes(text) && status.includes('a mano') && await page.$eval('#pres-proposal', e => e.hidden), status);
+  }
+  mode = 'slow';
+  const t0 = Date.now();
+  await page.click('#pres-suggest');
+  await page.waitForFunction(() => !document.getElementById('pres-suggest').disabled, null, { timeout: 15000 });
+  ok('8: corta a los 10 segundos', (await page.$eval('#pres-status', e => e.textContent)).includes('tardó más de 10 segundos') && Date.now() - t0 < 12000, Date.now() - t0);
+  await new Promise(r => { server.closeAllConnections(); server.close(r); });
+  await page.click('#pres-suggest');
+  await page.waitForFunction(() => !document.getElementById('pres-suggest').disabled);
+  ok('8: sin servidor → aviso', (await page.$eval('#pres-status', e => e.textContent)).includes('no hay conexión'));
+  await page.click('#pres-chrono-toggle');
+  ok('8: «Insertar cronología» sigue funcionando sin IA', (await page.$$('#pres-chronology tbody tr')).length === 3);
+
+  const external = requests.filter(u => !u.startsWith('file:') && !u.startsWith('http://localhost:8787/'));
+  ok('sin recursos de red', external.length === 0, external);
+  const unexpected = errors.filter(e => !/Failed to load resource|ERR_CONNECTION_REFUSED|502/.test(e));
+  ok('sin errores de script', unexpected.length === 0, unexpected);
+
+  // Capturas
+  await page.reload();
+  await page.click('#acuse-1 .cite-button');
+  await page.click('#pres-chrono-toggle');
+  await page.click('.note-ref[data-source-id="acuse-1"]');
+  await page.screenshot({ path: path.join(OUT, 'web-light.png') });
+  const dark = await browser.newPage({ viewport: { width: 1440, height: 900 }, colorScheme: 'dark' });
+  await dark.goto(URL); await dark.click('#pres-chrono-toggle'); await dark.selectOption('#pres-style', 'moderno'); await dark.click('.note-ref[data-source-id="oficio-1"]');
+  await dark.screenshot({ path: path.join(OUT, 'web-dark.png') });
+  const narrow = await browser.newPage({ viewport: { width: 420, height: 800 } });
+  await narrow.goto(URL); await narrow.click('#pres-chrono-toggle');
+  ok('móvil: sin desbordamiento horizontal', await narrow.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), await narrow.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]));
+  await narrow.screenshot({ path: path.join(OUT, 'web-narrow.png'), fullPage: true });
+  await browser.close();
+  console.log('Capturas y PDF en ' + OUT);
+  console.log(failed ? `\n${failed} FALLOS` : '\nTODO PASA');
+  process.exit(failed ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(2); });
