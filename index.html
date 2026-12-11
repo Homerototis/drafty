@@ -382,6 +382,84 @@
 </style>
 <!-- ESTILOS:FIN -->
 
+<!-- LECTOR:INICIO · estilos de la carga de documentos · integrador -->
+<style>
+  .doc-card {
+    margin: 0 0 10px;
+    padding: 12px 14px;
+    border: 1px solid var(--line);
+    border-left: 4px solid var(--accent);
+    border-radius: var(--radius);
+    background: var(--panel);
+    scroll-margin: 16px;
+  }
+  .doc-card.is-focused { box-shadow: 0 0 0 2px var(--accent); background: var(--accent-soft); }
+  .doc-title { margin: 0; font-size: 0.98rem; font-weight: 600; }
+  .doc-facts { margin: 4px 0 6px; font-size: 0.82rem; }
+  .doc-facts b { font-weight: 600; }
+  .doc-summary { margin: 0 0 10px; font-size: 0.88rem; overflow-wrap: anywhere; }
+  .doc-summary-label {
+    display: block;
+    color: var(--muted);
+    font-size: 0.7rem;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+  .source.is-fragment { margin-left: 14px; }
+  .add-source textarea#ed-add-text { min-height: 130px; }
+
+  dialog.reader {
+    width: min(820px, 94vw);
+    height: min(86vh, 900px);
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: var(--bg);
+    color: var(--text);
+  }
+  dialog.reader::backdrop { background: rgba(0, 0, 0, 0.45); }
+  .reader-layout { display: flex; flex-direction: column; height: 100%; }
+  .reader-head { padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  .reader-head h3 { margin: 0; font-size: 1.05rem; }
+  .reader-head p { margin: 2px 0 0; color: var(--muted); font-size: 0.82rem; }
+  .reader-body { flex: 1; min-height: 0; overflow: auto; padding: 18px 20px; }
+  .reader-page {
+    max-width: 68ch;
+    margin: 0 auto 18px;
+    padding: 28px 32px;
+    border: 1px solid var(--line);
+    background: #fff;
+    color: #1b1b1b;
+    font: 15px/1.65 Georgia, "Times New Roman", serif;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    user-select: text;
+  }
+  .reader-page-number {
+    display: block;
+    margin-bottom: 10px;
+    color: #6e6e73;
+    font: 600 11px/1 var(--ui);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    user-select: none;
+  }
+  .reader-foot {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 20px;
+    border-top: 1px solid var(--line);
+    background: var(--panel);
+  }
+  .reader-foot p { flex: 1; margin: 0; color: var(--muted); font-size: 0.85rem; }
+  /* La hoja crece con su contenido aunque el panel sea una columna flexible. */
+  #pres-document { flex: none; }
+  @media print { dialog.reader { display: none !important; } }
+</style>
+<!-- LECTOR:FIN -->
+
 </head>
 <body>
 
@@ -427,7 +505,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
   </div>
 
   <details class="add-source" id="ed-add">
-    <summary>Añadir fuente</summary>
+    <summary>Añadir documento</summary>
     <form id="ed-add-form" novalidate>
       <label>Origen
         <select id="ed-add-origin">
@@ -439,30 +517,34 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
       <label id="ed-add-file-label" hidden>Archivo de mi computadora (Word o texto)
         <input type="file" id="ed-add-file" accept=".docx,.txt,.md,.csv,text/plain,text/markdown,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
       </label>
-      <label>Título
-        <input type="text" id="ed-add-title" maxlength="140" required>
-      </label>
       <label id="ed-add-url-label">Enlace al documento original
         <input type="url" id="ed-add-url" placeholder="https://">
       </label>
-      <label>Página
-        <input type="number" id="ed-add-page" min="1" value="1">
+      <label>Título
+        <input type="text" id="ed-add-title" maxlength="140">
       </label>
-      <label>Fragmento que se va a citar
-        <textarea id="ed-add-excerpt" required></textarea>
+      <label id="ed-add-text-label">Texto completo del documento
+        <textarea id="ed-add-text" placeholder="Pega aquí el documento entero. Las páginas, la fecha y el resumen se calculan al procesarlo."></textarea>
       </label>
-      <div class="pair">
-        <label>Fecha del hecho
-          <input type="text" id="ed-add-date" placeholder="14 de septiembre">
-        </label>
-        <label>Hecho para la cronología
-          <input type="text" id="ed-add-fact">
-        </label>
-      </div>
       <p id="ed-add-status" class="add-source-status" role="status" aria-live="polite"></p>
-      <button type="submit" class="primary">Añadir fuente</button>
+      <button type="submit" class="primary">Procesar documento</button>
     </form>
   </details>
+
+  <dialog id="ed-reader" class="reader" aria-labelledby="ed-reader-title">
+    <div class="reader-layout">
+      <header class="reader-head">
+        <h3 id="ed-reader-title"></h3>
+        <p id="ed-reader-meta"></p>
+      </header>
+      <div id="ed-reader-body" class="reader-body" tabindex="0"></div>
+      <footer class="reader-foot">
+        <p id="ed-reader-status" role="status" aria-live="polite">Selecciona el pasaje que quieres citar.</p>
+        <button type="button" id="ed-reader-cite" class="primary">Citar selección</button>
+        <button type="button" id="ed-reader-close">Cerrar</button>
+      </footer>
+    </div>
+  </dialog>
 </aside>
 <!-- EDITOR:FIN · marcado -->
 
@@ -516,6 +598,10 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     drive: 'Google Drive'
   };
   var MAX_EXCERPT = 2500;
+  var PROCESS_ENDPOINT = 'http://localhost:8787/procesar';
+  var PROCESS_TIMEOUT_MS = 10000;
+  var PAGE_CHARS = 3000;
+  var MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
   var CNA_DRAFT = [
     'PRIMERO. Club Deportivo Ejemplo, A.C., equipo de la segunda división, comparece en el expediente IO-001-2026 para responder el requerimiento de información que le fue notificado.',
     '> Idea central: el club responde con información general sobre su participación en el mercado y acompaña los documentos que la sustentan.',
@@ -590,6 +676,12 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
       var lines = [];
       Array.prototype.forEach.call(parsed.getElementsByTagNameNS(W, 'p'), function (paragraph) {
         var line = Array.prototype.map.call(paragraph.getElementsByTagNameNS(W, 't'), function (t) { return t.textContent; }).join('').trim();
+        // Word marca dónde empezó cada página la última vez que se guardó.
+        var breaks = paragraph.getElementsByTagNameNS(W, 'lastRenderedPageBreak').length +
+          Array.prototype.filter.call(paragraph.getElementsByTagNameNS(W, 'br'), function (br) {
+            return (br.getAttributeNS(W, 'type') || br.getAttribute('w:type')) === 'page';
+          }).length;
+        if (breaks && lines.length) { lines.push('\f'); }
         if (!line) { return; }
         // Las listas numeradas de Word no guardan el número en el texto.
         var numbering = paragraph.getElementsByTagNameNS(W, 'numId')[0];
@@ -703,7 +795,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
 
   function openSource(id) {
     var target = null;
-    sourceNodes().forEach(function (el) {
+    Array.prototype.forEach.call(sourceList.querySelectorAll('.source, .doc-card'), function (el) {
       var match = el.id === id;
       el.classList.toggle('is-focused', match);
       if (match) { target = el; }
@@ -736,7 +828,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     el.setAttribute('data-origin', Object.prototype.hasOwnProperty.call(ORIGINS, data.origin) ? data.origin : 'web');
     var url = safeUrl(data.url);
     if (url) { el.setAttribute('data-url', url); }
-    el.setAttribute('data-captured', new Date().toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' }));
+    el.setAttribute('data-captured', data.captured || today());
     var fileName = String(data.file || '').trim();
     if (fileName) { el.setAttribute('data-file', fileName); }
     var date = String(data.date || '').trim();
@@ -755,41 +847,320 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     el.appendChild(body);
     var placeholder = document.getElementById('ed-sources-empty');
     if (placeholder) { placeholder.remove(); }
-    sourceList.appendChild(el);
+    if (data.after && data.after.parentNode === sourceList) {
+      el.classList.add('is-fragment');
+      el.setAttribute('data-doc', data.after.id);
+      // Cada pasaje nuevo va debajo de su documento y de los pasajes anteriores.
+      var anchor = data.after;
+      while (anchor.nextElementSibling && anchor.nextElementSibling.getAttribute('data-doc') === data.after.id) {
+        anchor = anchor.nextElementSibling;
+      }
+      sourceList.insertBefore(el, anchor.nextSibling);
+    } else {
+      sourceList.appendChild(el);
+    }
     decorate(el);
     notifyDraftChange();
     return el.id;
   }
 
-  // Formulario «Añadir fuente».
+  function today() {
+    return new Date().toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' });
+  }
+
+  // ---- Documentos completos: se procesan al subirlos y se citan desde el lector ----
+
+  var documents = [];
+
+  // Reparte el texto en páginas: por los saltos del archivo si los trae, o
+  // por tamaño, cortando entre párrafos.
+  function paginate(text) {
+    var marked = text.split('\f').map(function (page) { return page.trim(); }).filter(Boolean);
+    if (marked.length > 1) { return { pages: marked, estimated: false }; }
+    var clean = text.replace(/\f/g, '').trim();
+    var pages = [];
+    var current = '';
+    clean.split('\n').forEach(function (line) {
+      if (current && current.length + line.length + 1 > PAGE_CHARS) {
+        pages.push(current);
+        current = '';
+      }
+      current += (current ? '\n' : '') + line;
+    });
+    if (current) { pages.push(current); }
+    return { pages: pages.length ? pages : [''], estimated: true };
+  }
+
+  // Primera fecha escrita en el documento, como «17 de noviembre de 2026» o 17/11/2026.
+  function detectDate(text) {
+    var long = new RegExp('\\b(\\d{1,2})\\s+de\\s+(' + MONTHS.join('|') + ')(?:\\s+(?:de|del)\\s+(\\d{4}))?', 'i').exec(text);
+    var short = /\b(\d{1,2})\/(\d{1,2})\/(\d{4})\b/.exec(text);
+    if (long && (!short || long.index <= short.index)) {
+      return Number(long[1]) + ' de ' + long[2].toLowerCase() + (long[3] ? ' de ' + long[3] : '');
+    }
+    if (short && Number(short[2]) >= 1 && Number(short[2]) <= 12) {
+      return Number(short[1]) + ' de ' + MONTHS[Number(short[2]) - 1] + ' de ' + short[3];
+    }
+    return '';
+  }
+
+  // Sin agente, el resumen es el primer párrafo con contenido del documento.
+  function firstParagraphs(text) {
+    var lines = text.replace(/\f/g, '\n').split('\n').map(function (line) { return line.trim(); });
+    var body = lines.filter(function (line) { return line.length >= 80; })[0] || lines.filter(Boolean).slice(0, 3).join(' ');
+    return body.length > 320 ? body.slice(0, 320).replace(/\s+\S*$/, '') + '…' : body;
+  }
+
+  function wordCount(text) {
+    return (text.match(/\S+/g) || []).length;
+  }
+
+  function renderDocument(doc) {
+    var card = document.getElementById(doc.id);
+    var isNew = !card;
+    if (isNew) {
+      card = document.createElement('article');
+      card.className = 'doc-card';
+      card.id = doc.id;
+      card.tabIndex = -1;
+    }
+    card.textContent = '';
+    var heading = document.createElement('h3');
+    heading.className = 'doc-title';
+    heading.textContent = doc.title;
+    card.appendChild(heading);
+
+    var meta = document.createElement('p');
+    meta.className = 'source-meta';
+    var badge = document.createElement('span');
+    badge.className = 'source-origin';
+    badge.textContent = ORIGINS[doc.origin];
+    meta.appendChild(badge);
+    meta.appendChild(document.createTextNode(
+      (doc.origin === 'computadora' ? (doc.file || 'archivo') + ' · cargado el ' : 'consultado el ') + doc.captured));
+    if (doc.url) {
+      meta.appendChild(document.createTextNode(' · '));
+      var link = document.createElement('a');
+      link.href = doc.url;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.textContent = 'Abrir original';
+      meta.appendChild(link);
+    }
+    card.appendChild(meta);
+
+    var facts = document.createElement('p');
+    facts.className = 'doc-facts';
+    var pagesLabel = doc.pages.length + (doc.pages.length === 1 ? ' página' : ' páginas') + (doc.estimated ? ' (estimado)' : '');
+    [['Extensión', pagesLabel + ' · ' + wordCount(doc.text) + ' palabras'], ['Fecha del documento', doc.date || 'no se encontró']].forEach(function (pair, index) {
+      if (index) { facts.appendChild(document.createElement('br')); }
+      var label = document.createElement('b');
+      label.textContent = pair[0] + ': ';
+      facts.appendChild(label);
+      facts.appendChild(document.createTextNode(pair[1]));
+    });
+    card.appendChild(facts);
+
+    var summary = document.createElement('p');
+    summary.className = 'doc-summary';
+    var summaryLabel = document.createElement('span');
+    summaryLabel.className = 'doc-summary-label';
+    summaryLabel.textContent = doc.summarySource === 'agente' ? 'Resumen del agente' : (doc.summarySource === 'pendiente' ? 'Procesando con el agente…' : 'Inicio del documento');
+    summary.appendChild(summaryLabel);
+    summary.appendChild(document.createTextNode(doc.summary));
+    card.appendChild(summary);
+
+    var open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'doc-open';
+    open.setAttribute('data-open', doc.id);
+    open.textContent = 'Abrir y citar';
+    card.appendChild(open);
+
+    if (isNew) {
+      var placeholder = document.getElementById('ed-sources-empty');
+      if (placeholder) { placeholder.remove(); }
+      sourceList.appendChild(card);
+    }
+  }
+
+  // Pide al agente el resumen y la fecha. Si no responde, queda lo calculado aquí.
+  function askAgent(doc) {
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, PROCESS_TIMEOUT_MS);
+    doc.summarySource = 'pendiente';
+    renderDocument(doc);
+    return fetch(PROCESS_ENDPOINT, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ title: doc.title, text: doc.text.replace(/\f/g, '\n').slice(0, 12000) }),
+      signal: controller.signal
+    }).then(function (response) {
+      if (!response.ok) { throw new Error('estado ' + response.status); }
+      return response.json();
+    }).then(function (data) {
+      if (!data || typeof data.summary !== 'string' || !data.summary.trim()) { throw new Error('respuesta'); }
+      doc.summary = data.summary.trim().slice(0, 400);
+      doc.summarySource = 'agente';
+      if (typeof data.date === 'string' && data.date.trim()) { doc.date = data.date.trim().slice(0, 60); }
+    }).catch(function () {
+      doc.summarySource = 'local';
+    }).then(function () {
+      clearTimeout(timer);
+      renderDocument(doc);
+      notifyDraftChange();
+    });
+  }
+
+  // Añade un documento completo. Devuelve su ID, o '' si faltan datos.
+  function addDocument(data) {
+    var title = String(data.title || '').trim();
+    var text = String(data.text || '').replace(/\r\n/g, '\n').trim();
+    if (!title || !text) { return ''; }
+    var paged = paginate(text);
+    var doc = {
+      id: makeId('doc-' + title),
+      title: title,
+      origin: Object.prototype.hasOwnProperty.call(ORIGINS, data.origin) && data.origin !== 'ejemplo' ? data.origin : 'web',
+      url: safeUrl(data.url),
+      file: String(data.file || '').trim(),
+      captured: today(),
+      text: text,
+      pages: paged.pages,
+      estimated: paged.estimated,
+      date: detectDate(text),
+      summary: firstParagraphs(text),
+      summarySource: 'local'
+    };
+    documents.push(doc);
+    renderDocument(doc);
+    notifyDraftChange();
+    askAgent(doc);
+    return doc.id;
+  }
+
+  // ---- Lector ----
+
+  var reader = document.getElementById('ed-reader');
+  var readerBody = document.getElementById('ed-reader-body');
+  var readerStatus = document.getElementById('ed-reader-status');
+  var openDocument = null;
+
+  function openReader(id) {
+    var doc = documents.filter(function (item) { return item.id === id; })[0];
+    if (!doc) { return false; }
+    openDocument = doc;
+    document.getElementById('ed-reader-title').textContent = doc.title;
+    document.getElementById('ed-reader-meta').textContent = ORIGINS[doc.origin] + ' · ' + doc.pages.length +
+      (doc.pages.length === 1 ? ' página' : ' páginas') + (doc.date ? ' · ' + doc.date : '');
+    readerBody.textContent = '';
+    doc.pages.forEach(function (page, index) {
+      var section = document.createElement('section');
+      section.className = 'reader-page';
+      section.setAttribute('data-page', String(index + 1));
+      var number = document.createElement('span');
+      number.className = 'reader-page-number';
+      number.textContent = 'Página ' + (index + 1);
+      section.appendChild(number);
+      section.appendChild(document.createTextNode(page));
+      readerBody.appendChild(section);
+    });
+    readerStatus.textContent = 'Selecciona el pasaje que quieres citar.';
+    lastSelection = null;
+    if (window.getSelection()) { window.getSelection().removeAllRanges(); }
+    if (typeof reader.showModal === 'function') { reader.showModal(); } else { reader.setAttribute('open', ''); }
+    return true;
+  }
+
+  function closeReader() {
+    if (typeof reader.close === 'function' && reader.open) { reader.close(); } else { reader.removeAttribute('open'); }
+  }
+
+  // Convierte la selección del lector en una fuente y la cita en el cursor del borrador.
+  var lastSelection = null;
+
+  // Lee la selección actual si está dentro del lector.
+  function readSelection() {
+    var selection = window.getSelection();
+    var text = selection ? selection.toString().replace(/\s*\n\s*/g, ' ').trim() : '';
+    var range = selection && selection.rangeCount ? selection.getRangeAt(0) : null;
+    var startNode = range ? range.startContainer : null;
+    var startElement = startNode ? (startNode.nodeType === 1 ? startNode : startNode.parentElement) : null;
+    var page = startElement ? startElement.closest('.reader-page') : null;
+    return text && page && readerBody.contains(page) ? { text: text, page: page } : null;
+  }
+
+  // Algunos navegadores sueltan la selección al pulsar un botón: se recuerda la última.
+  document.addEventListener('selectionchange', function () {
+    var current = readSelection();
+    if (current) { lastSelection = current; }
+  });
+
+  function citeSelection() {
+    var picked = readSelection() || lastSelection;
+    var text = picked ? picked.text : '';
+    var page = picked ? picked.page : null;
+    if (!text || !page || !readerBody.contains(page) || !openDocument) {
+      readerStatus.textContent = 'Primero selecciona con el ratón el pasaje que quieres citar.';
+      return '';
+    }
+    text = text.replace(/^Página \d+\s*/, '');
+    if (text.length > MAX_EXCERPT) { text = text.slice(0, MAX_EXCERPT).replace(/\s+\S*$/, '') + '…'; }
+    var doc = openDocument;
+    var id = addSource({
+      title: doc.title,
+      excerpt: text,
+      page: page.getAttribute('data-page'),
+      origin: doc.origin,
+      url: doc.url,
+      file: doc.file,
+      captured: doc.captured,
+      after: document.getElementById(doc.id)
+    });
+    closeReader();
+    if (id) { cite(id); }
+    return id;
+  }
+
+  document.getElementById('ed-reader-cite').addEventListener('mousedown', function (event) { event.preventDefault(); });
+  document.getElementById('ed-reader-cite').addEventListener('click', citeSelection);
+  document.getElementById('ed-reader-close').addEventListener('click', closeReader);
+  sourceList.addEventListener('click', function (event) {
+    var button = event.target.closest('.doc-open');
+    if (button) { openReader(button.getAttribute('data-open')); }
+  });
+
+  // ---- Formulario «Añadir documento» ----
+
   var form = document.getElementById('ed-add-form');
   var field = function (name) { return document.getElementById('ed-add-' + name); };
   var addStatus = field('status');
+  var loadedFile = null;
 
   function syncOriginFields() {
-    var origin = field('origin').value;
-    document.getElementById('ed-add-file-label').hidden = origin !== 'computadora';
-    document.getElementById('ed-add-url-label').hidden = origin === 'computadora';
+    var local = field('origin').value === 'computadora';
+    document.getElementById('ed-add-file-label').hidden = !local;
+    document.getElementById('ed-add-url-label').hidden = local;
+    document.getElementById('ed-add-text-label').hidden = local;
   }
 
   field('origin').addEventListener('change', syncOriginFields);
   field('file').addEventListener('change', function () {
     var file = field('file').files[0];
+    loadedFile = null;
     if (!file) { return; }
     var isWord = /\.docx$/i.test(file.name);
     var looksLikeText = /^text\//.test(file.type) || /\.(txt|md|csv)$/i.test(file.name);
     if (!isWord && !looksLikeText) {
-      addStatus.textContent = 'Se leen archivos de Word (.docx) y de texto. Pega el fragmento a mano.';
+      addStatus.textContent = 'Por ahora se leen archivos de Word (.docx) y de texto.';
       return;
     }
+    addStatus.textContent = 'Leyendo el archivo…';
     var reading = isWord ? file.arrayBuffer().then(readDocx) : file.text();
     reading.then(function (text) {
-      var clean = text.replace(/\r\n/g, '\n').trim();
-      field('excerpt').value = clean.slice(0, MAX_EXCERPT);
+      loadedFile = { name: file.name, text: text };
       if (!field('title').value.trim()) { field('title').value = file.name.replace(/\.[^.]+$/, ''); }
-      addStatus.textContent = clean.length > MAX_EXCERPT
-        ? 'Se cargó el inicio del archivo. Deja solo el fragmento que vas a citar.'
-        : 'Archivo cargado. Revisa el fragmento antes de añadirlo.';
+      addStatus.textContent = 'Archivo leído. Pulsa «Procesar documento».';
     }).catch(function () {
       addStatus.textContent = 'No se pudo leer el archivo.';
     });
@@ -797,26 +1168,29 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
   form.addEventListener('submit', function (event) {
     event.preventDefault();
     var origin = field('origin').value;
-    var rawUrl = origin === 'computadora' ? '' : field('url').value.trim();
+    var local = origin === 'computadora';
+    var rawUrl = local ? '' : field('url').value.trim();
     if (rawUrl && !safeUrl(rawUrl)) {
       addStatus.textContent = 'El enlace debe empezar por http:// o https://.';
       return;
     }
-    var id = addSource({
+    if (local && !loadedFile) {
+      addStatus.textContent = 'Elige primero un archivo de tu computadora.';
+      return;
+    }
+    var id = addDocument({
       title: field('title').value,
-      excerpt: field('excerpt').value,
-      page: field('page').value,
+      text: local ? loadedFile.text : field('text').value,
       origin: origin,
       url: rawUrl,
-      date: field('date').value,
-      fact: field('fact').value,
-      file: origin === 'computadora' && field('file').files[0] ? field('file').files[0].name : ''
+      file: local ? loadedFile.name : ''
     });
     if (!id) {
-      addStatus.textContent = 'Escribe al menos el título y el fragmento.';
+      addStatus.textContent = local ? 'Escribe el título del documento.' : 'Escribe el título y pega el texto del documento.';
       return;
     }
     form.reset();
+    loadedFile = null;
     syncOriginFields();
     addStatus.textContent = '';
     document.getElementById('ed-add').open = false;
@@ -843,6 +1217,14 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     openSource: openSource,
     cite: cite,
     addSource: addSource,
+    addDocument: addDocument,
+    openReader: openReader,
+    citeSelection: citeSelection,
+    getDocuments: function () {
+      return documents.map(function (doc) {
+        return { id: doc.id, title: doc.title, origin: doc.origin, url: doc.url, pages: doc.pages.length, date: doc.date, summary: doc.summary, summarySource: doc.summarySource };
+      });
+    },
     caseId: caseId
   };
 })();
@@ -961,8 +1343,27 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
   }
 
   // Los hechos de la cronología salen de las fuentes que traen fecha y hecho.
+  var MONTH_NUMBERS = { enero: 1, febrero: 2, marzo: 3, abril: 4, mayo: 5, junio: 6, julio: 7, agosto: 8, septiembre: 9, octubre: 10, noviembre: 11, diciembre: 12 };
+
+  function sortableDate(text) {
+    var match = /(\d{1,2}) de ([a-záéíóú]+)(?: de (\d{4}))?/i.exec(text || '');
+    if (!match || !MONTH_NUMBERS[match[2].toLowerCase()]) { return null; }
+    return (Number(match[3]) || 0) * 10000 + MONTH_NUMBERS[match[2].toLowerCase()] * 100 + Number(match[1]);
+  }
+
+  // Un hecho por cada fuente con fecha y hecho, y uno por cada documento con fecha.
   function chronologyFacts(sources) {
-    return sources.filter(function (source) { return source.date && source.fact; });
+    var facts = sources.filter(function (source) { return source.date && source.fact; }).map(function (source) {
+      return { date: source.date, fact: source.fact, id: source.id, label: sourceLabel(source) };
+    });
+    window.drafty.getDocuments().forEach(function (doc) {
+      if (doc.date) {
+        facts.push({ date: doc.date, fact: doc.title, id: doc.id, label: doc.pages + (doc.pages === 1 ? ' página' : ' páginas') });
+      }
+    });
+    var allSortable = facts.every(function (fact) { return sortableDate(fact.date) !== null; });
+    if (allSortable) { facts.sort(function (a, b) { return sortableDate(a.date) - sortableDate(b.date); }); }
+    return facts;
   }
 
   function chronologyFigure(sources) {
@@ -980,11 +1381,11 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
       head.appendChild(th);
     });
     var body = table.createTBody();
-    chronologyFacts(sources).forEach(function (source) {
+    chronologyFacts(sources).forEach(function (fact) {
       var row = body.insertRow();
-      row.insertCell().textContent = source.date;
-      row.insertCell().textContent = source.fact;
-      row.insertCell().appendChild(sourceButton(source, 'source-link', sourceLabel(source)));
+      row.insertCell().textContent = fact.date;
+      row.insertCell().textContent = fact.fact;
+      row.insertCell().appendChild(sourceButton({ id: fact.id }, 'source-link', fact.label));
     });
     figure.appendChild(table);
     figure.appendChild(el('p', 'cuadro-source', 'Fuente: documentos citados en este escrito.'));

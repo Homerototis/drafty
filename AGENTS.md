@@ -80,10 +80,13 @@ La versión web ya aplica todo esto en su estilo `editorial`, y sirve de referen
 La demo quiere mostrar que se cita igual un documento de internet, uno de la computadora y uno de Google Drive.
 
 - Cada fuente lleva un origen (`web`, `computadora`, `drive` o `ejemplo`) y, si lo tiene, el enlace al documento original. El origen se muestra en el panel de fuentes y en la lista final de fuentes citadas.
-- La versión web ya permite añadir una fuente en vivo: se elige el origen, se pega el enlace y el fragmento, o se carga un archivo de Word (`.docx`) o de texto de la computadora. El ID se genera a partir del título y cumple `[a-z0-9-]+`.
+- En la versión web se sube el documento completo, no un fragmento: se elige el origen y se carga un archivo de Word (`.docx`) o de texto, o se pega el texto entero con su enlace. Al procesarlo, la página calcula cuántas páginas tiene, encuentra su fecha y muestra un resumen. Nadie declara la página a mano.
+- Para citar, se abre el documento en el lector, se selecciona el pasaje y se pulsa «Citar selección». La página de la cita sale de dónde está el pasaje. Cada pasaje citado es una fuente con su propio ID, que cumple `[a-z0-9-]+`.
+- El resumen lo da el agente (`POST /procesar`). Sin agente, se muestra el inicio del documento, rotulado como tal.
+- El número de páginas es exacto si el archivo trae sus saltos de página y estimado si no; la tarjeta lo dice.
 - Los datos personales de terceros no entran en el repositorio, que es público. Una fuente con datos de una persona real se añade en vivo durante la demo y no se deja precargada.
 - Citar es capturar: la fuente guarda el fragmento literal tal como estaba al tomarlo, el enlace al original y la fecha de consulta. El documento no depende de que la página siga igual. La versión web ya registra la fecha de consulta y, en los archivos de la computadora, el nombre del archivo. Queda pendiente guardar una copia completa del documento y una huella que pruebe que el fragmento no cambió.
-- Una fuente puede traer fecha y hecho; con ellos entra en la cronología.
+- Cada documento con fecha entra en la cronología, ordenado por fecha.
 - En la app para Mac esto todavía no existe. `Source` y `DraftyStore` son del integrador; el panel para añadir fuentes es del Modelo A.
 - El texto de un documento real se copia literal. Nadie redacta de memoria el contenido de un documento oficial.
 
@@ -416,7 +419,7 @@ Se recorre en la app para Mac. La versión web pasa los pasos 1 a 4, con la impr
 | Plataforma | Dos versiones: app nativa para Mac en SwiftUI, que es la principal, y versión web en `index.html`. |
 | Núcleo `DraftyCore` | Hecho. 16 pruebas pasan con Swift 6.0 en Linux. |
 | App SwiftUI | El esqueleto compila y abre la ventana en la Mac de Homero. |
-| Versión web | Completa, con el estilo editorial (glosas, cajas de texto, cuadros), el caso del requerimiento y fuentes de tres orígenes que se añaden en vivo, también desde un Word. Pasa `pruebas/web-demo.js` (80 comprobaciones). Falta probar «Sugerir presentación» contra el endpoint real. |
+| Versión web | Completa: documentos enteros que se procesan al subirlos y se citan desde un lector, cinco estilos, hoja con proporción de página y rejilla visible. Pasa `pruebas/web-demo.js` (93 comprobaciones). El diseño con Carbon está en manos de Codex y el agente de documentos en manos de Gemini. Falta probar el servidor con una credencial real. |
 | Repositorio remoto | https://github.com/Homerototis/drafty |
 | Minuto 0 | 11 de diciembre, 18:46 UTC. El minuto 115 cae a las 20:41 UTC y el 180 a las 21:46 UTC. |
 | Editor | Entregado por Codex e integrado en `main` (`84597a6`). Compila en macOS junto con la presentación, según el informe de Gemini. Falta el recorrido manual de citar con el cursor. |

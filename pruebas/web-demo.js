@@ -18,10 +18,17 @@ function ok(name, cond, extra) { if (!cond) failed++; console.log((cond ? 'ok   
 
 let mode = 'valid';
 let lastRequest = null;
+let lastProcess = null;
 const server = http.createServer((req, res) => {
   const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' };
   if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
   let body = ''; req.on('data', c => body += c); req.on('end', () => {
+    if (req.url === '/procesar') {
+      lastProcess = JSON.parse(body);
+      if (mode !== 'procesar-on') { res.writeHead(404, cors); return res.end('{}'); }
+      res.writeHead(200, { ...cors, 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ summary: 'Resumen de prueba del agente.', date: '14 de septiembre de 2026' }));
+    }
     lastRequest = JSON.parse(body);
     if (mode === '502') { res.writeHead(502, cors); return res.end('{}'); }
     if (mode === 'slow') { return; }
@@ -159,84 +166,87 @@ const server = http.createServer((req, res) => {
   ok('caja: el párrafo con «> » se maqueta como caja', await page.evaluate(() => { const c = document.querySelectorAll('#pres-document .caja'); return c.length === 1 && c[0].textContent === 'Idea central del escrito.1'; }));
   ok('caja: el borrador conserva el «> »', (await draftValue()).includes('> Idea central'));
 
-  // 6c. Añadir fuentes: internet, mi computadora y Google Drive
+  // 6c. Fuentes por código: origen, enlace seguro y fecha de consulta
   await page.reload();
-  await page.click('#ed-add summary');
-  await page.fill('#ed-add-title', 'Aviso de inicio · Autoridad Investigadora');
-  await page.fill('#ed-add-url', 'javascript:alert(1)');
-  await page.fill('#ed-add-excerpt', 'Se inicia la investigación de oficio.');
-  await page.click('#ed-add-form button[type=submit]');
-  ok('añadir: rechaza un enlace que no es http', (await page.$eval('#ed-add-status', e => e.textContent)).includes('http') && (await page.$$('.source')).length === 3);
-  await page.fill('#ed-add-url', 'https://example.org/aviso');
-  await page.fill('#ed-add-page', '2');
-  await page.fill('#ed-add-date', '14 de septiembre');
-  await page.fill('#ed-add-fact', 'Se publica el aviso de inicio.');
-  await page.click('#ed-add-form button[type=submit]');
-  const webId = 'aviso-de-inicio-autorida-1';
-  ok('añadir: fuente de internet con ID válido', await page.evaluate(id => { const s = document.getElementById(id); return !!s && /^[a-z0-9-]+$/.test(id) && s.querySelector('.source-origin').textContent === 'Internet' && s.querySelector('.source-meta a').href === 'https://example.org/aviso' && s.querySelector('.source-meta a').rel.includes('noopener') && document.activeElement === s; }, webId), await page.$$eval('.source', n => n.map(x => x.id)));
-  ok('añadir: getDraft la incluye', await page.evaluate(id => { const s = window.drafty.getDraft().sources.find(x => x.id === id); return s && s.page === 2 && s.origin === 'web' && s.excerpt === 'Se inicia la investigación de oficio.'; }, webId));
-  await page.$eval('#draft', e => { e.focus(); e.setSelectionRange(e.value.length, e.value.length); });
-  await page.click('#' + webId + ' .cite-button');
-  ok('añadir: se puede citar y aparece como nota 3', (await draftValue()).endsWith('[[' + webId + ']]') && (await page.$$eval('.note-ref', b => b.map(x => x.textContent))).join() === '1,2,3');
-  ok('añadir: la lista final muestra origen y enlace', /^Internet · https:\/\/example\.org\/aviso · consultado el \d{1,2} de [a-z]+ de \d{4}$/.test((await page.$$eval('ol.notes .note-origin', n => n.map(x => x.textContent))).pop()));
-  ok('añadir: el panel muestra la fecha de consulta', /consultado el \d{1,2} de [a-z]+ de \d{4}/.test(await page.$eval('#' + webId + ' .source-meta', e => e.textContent)));
-  await page.click('#pres-chrono-toggle');
-  ok('añadir: su hecho entra en la cronología', (await page.$$('#pres-chronology tbody tr')).length === 4 && (await page.$eval('#pres-chronology tbody tr:last-child', e => e.textContent)).includes('Se publica el aviso de inicio.'));
-  await page.click('#ed-add summary');
-  await page.selectOption('#ed-add-origin', 'computadora');
-  ok('añadir: «Mi computadora» pide archivo y no enlace', await page.evaluate(() => !document.getElementById('ed-add-file-label').hidden && document.getElementById('ed-add-url-label').hidden));
-  const localFile = path.join(OUT, 'Contrato de suministro.txt');
-  fs.writeFileSync(localFile, 'CLÁUSULA SEXTA. El proveedor entregará los vales dentro de los cinco días siguientes al pedido.\n');
-  await page.setInputFiles('#ed-add-file', localFile);
-  await page.waitForFunction(() => document.getElementById('ed-add-excerpt').value.length > 0);
-  ok('añadir: lee el archivo de la computadora', await page.evaluate(() => document.getElementById('ed-add-title').value === 'Contrato de suministro' && document.getElementById('ed-add-excerpt').value.startsWith('CLÁUSULA SEXTA.')));
-  await page.click('#ed-add-form button[type=submit]');
-  ok('añadir: fuente de mi computadora sin enlace', await page.evaluate(() => { const s = document.getElementById('contrato-de-suministro-1'); return !!s && s.querySelector('.source-origin').textContent === 'Mi computadora' && !s.querySelector('.source-meta a') && s.getAttribute('data-file') === 'Contrato de suministro.txt' && /cargado el/.test(s.querySelector('.source-meta').textContent); }));
-  await page.click('#ed-add summary');
-  await page.selectOption('#ed-add-origin', 'drive');
-  await page.fill('#ed-add-title', 'Minuta de reunión');
-  await page.fill('#ed-add-url', 'https://docs.google.com/document/d/abc/edit');
-  await page.fill('#ed-add-excerpt', 'Se acordó responder el requerimiento.');
-  await page.click('#ed-add-form button[type=submit]');
-  ok('añadir: fuente de Google Drive con enlace', await page.evaluate(() => { const s = document.getElementById('minuta-de-reunion-1'); return !!s && s.querySelector('.source-origin').textContent === 'Google Drive' && s.querySelector('.source-meta a').href.startsWith('https://docs.google.com/'); }));
-  await page.click('#ed-add summary');
-  await page.fill('#ed-add-title', 'Minuta de reunión');
-  await page.fill('#ed-add-excerpt', '<img src=x onerror=alert(1)> texto');
-  await page.click('#ed-add-form button[type=submit]');
-  ok('añadir: IDs únicos y el contenido se trata como texto', await page.evaluate(() => { const s = document.getElementById('minuta-de-reunion-2'); return !!s && s.querySelector('img') === null && s.querySelector('.source-excerpt').textContent.startsWith('<img'); }));
-  await page.screenshot({ path: path.join(OUT, 'web-fuentes.png') });
+  ok('fuente: rechaza un enlace que no es http', await page.evaluate(() => { const id = window.drafty.addSource({ title: 'Prueba', excerpt: 'x', origin: 'web', url: 'javascript:alert(1)' }); const s = document.getElementById(id); return !!s && !s.querySelector('.source-meta a') && !s.hasAttribute('data-url'); }));
+  ok('fuente: el contenido se trata como texto', await page.evaluate(() => { const id = window.drafty.addSource({ title: 'Otra', excerpt: '<img src=x onerror=alert(1)> texto', origin: 'drive', url: 'https://docs.google.com/document/d/abc/edit' }); const s = document.getElementById(id); return s.querySelector('img') === null && s.querySelector('.source-excerpt').textContent.startsWith('<img') && s.querySelector('.source-origin').textContent === 'Google Drive' && /consultado el \d{1,2} de [a-z]+ de \d{4}/.test(s.querySelector('.source-meta').textContent); }));
 
-  // 6d. Caso del requerimiento: empieza sin fuentes y se arma en vivo
+  // 6d. Caso del requerimiento: documentos completos, procesados y citados desde el lector
   const cna = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   cna.on('pageerror', e => errors.push(String(e)));
   await cna.goto(BASE);
-  ok('caso: por defecto abre el del requerimiento, sin fuentes', await cna.evaluate(() => window.drafty.caseId === 'cna' && window.drafty.getDraft().sources.length === 0 && document.getElementById('ed-case').value === 'cna' && document.getElementById('draft').value.startsWith('PRIMERO. Club Deportivo Ejemplo')));
+  ok('caso: por defecto abre el del requerimiento, sin fuentes', await cna.evaluate(() => window.drafty.caseId === 'cna' && window.drafty.getDraft().sources.length === 0 && window.drafty.getDocuments().length === 0 && document.getElementById('draft').value.startsWith('PRIMERO. Club Deportivo Ejemplo')));
   ok('caso: título propio y caja de texto', await cna.evaluate(() => document.querySelector('#pres-document h3').textContent === 'Desahogo de requerimiento de información' && document.querySelectorAll('#pres-document .caja').length === 1 && document.getElementById('pres-chrono-toggle').disabled));
   await cna.fill('#pres-title', 'Respuesta del club');
   ok('caso: el título se puede cambiar', await cna.$eval('#pres-document h3', e => e.textContent) === 'Respuesta del club');
+
+  // Documento de la computadora: un Word completo
+  mode = 'procesar-off';
   await cna.click('#ed-add summary');
   await cna.selectOption('#ed-add-origin', 'computadora');
+  ok('documento: «Mi computadora» pide archivo, no enlace ni texto', await cna.evaluate(() => !document.getElementById('ed-add-file-label').hidden && document.getElementById('ed-add-url-label').hidden && document.getElementById('ed-add-text-label').hidden));
+  ok('documento: el formulario no pide página ni fragmento', await cna.evaluate(() => !document.getElementById('ed-add-page') && !document.getElementById('ed-add-excerpt')));
   await cna.setInputFiles('#ed-add-file', DOCX);
-  await cna.waitForFunction(() => document.getElementById('ed-add-excerpt').value.length > 0 || document.getElementById('ed-add-status').textContent.length > 0);
-  const docxText = await cna.$eval('#ed-add-excerpt', e => e.value);
-  ok('Word: lee el .docx de la computadora', docxText.startsWith('DOCUMENTO SIMULADO') && docxText.includes('REQUERIMIENTO DE INFORMACIÓN') && docxText.includes('diez días hábiles'), docxText.slice(0, 200) + ' | ' + await cna.$eval('#ed-add-status', e => e.textContent));
-  ok('Word: recupera la numeración de las diez preguntas', /\n1\. Describa la estructura corporativa/.test(docxText) && /\n10\. Señale los obstáculos/.test(docxText) && !/\n11\. /.test(docxText));
+  await cna.waitForFunction(() => /leído|No se pudo/.test(document.getElementById('ed-add-status').textContent));
+  ok('Word: toma el título del nombre del archivo', await cna.$eval('#ed-add-title', e => e.value) === 'requerimiento-simulado');
   await cna.fill('#ed-add-title', 'Requerimiento de información');
-  await cna.fill('#ed-add-date', '17 de noviembre');
-  await cna.fill('#ed-add-fact', 'Se notifica el requerimiento al club.');
   await cna.click('#ed-add-form button[type=submit]');
-  ok('caso: la primera fuente quita el aviso de panel vacío', await cna.evaluate(() => !document.getElementById('ed-sources-empty') && !!document.getElementById('requerimiento-de-informa-1')));
+  await cna.waitForFunction(() => window.drafty.getDocuments().length === 1 && window.drafty.getDocuments()[0].summarySource !== 'pendiente');
+  const wordDoc = (await cna.evaluate(() => window.drafty.getDocuments()))[0];
+  ok('Word: se procesa entero, con páginas y fecha', wordDoc.id === 'doc-requerimiento-de-inf-1' && wordDoc.pages === 1 && wordDoc.date === '17 de noviembre de 2026' && wordDoc.origin === 'computadora', wordDoc);
+  ok('Word: sin agente, el resumen es el inicio del documento', wordDoc.summarySource === 'local' && wordDoc.summary.length > 40, wordDoc);
+  ok('Word: la tarjeta muestra extensión, fecha y archivo', await cna.$eval('#' + wordDoc.id, e => /1 página \(estimado\) · \d+ palabras/.test(e.textContent) && e.textContent.includes('Fecha del documento: 17 de noviembre de 2026') && e.textContent.includes('requerimiento-simulado.docx · cargado el') && e.querySelector('.source-origin').textContent === 'Mi computadora'));
+  await cna.click('#' + wordDoc.id + ' .doc-open');
+  ok('lector: abre el documento completo, con sus diez preguntas', await cna.evaluate(() => { const d = document.getElementById('ed-reader'); const t = d.textContent; return d.open && t.includes('1. Describa la estructura corporativa') && t.includes('10. Señale los obstáculos') && t.includes('diez días hábiles') && document.querySelectorAll('.reader-page').length === 1; }));
+  await cna.click('#ed-reader-cite');
+  ok('lector: sin selección no cita', (await cna.$eval('#ed-reader-status', e => e.textContent)).includes('selecciona') && await cna.evaluate(() => window.drafty.getDraft().sources.length === 0));
   const firstEnd = (await cna.$eval('#draft', e => e.value)).indexOf('que le fue notificado.') + 'que le fue notificado.'.length;
-  await cna.$eval('#draft', (e, p) => { e.focus(); e.setSelectionRange(p, p); }, firstEnd);
-  await cna.click('#requerimiento-de-informa-1 .cite-button');
-  ok('caso: se cita el Word y aparece su glosa', await cna.evaluate(() => { const g = document.querySelector('#pres-document .row .row-glosas'); return !!g && g.textContent.includes('1. Requerimiento de información, p. 1'); }));
+  await cna.$eval('#draft', (e, p) => e.setSelectionRange(p, p), firstEnd);
+  const pick = phrase => cna.evaluate(phrase => { const node = [...document.querySelector('.reader-page').childNodes].find(n => n.nodeType === 3 && n.textContent.includes(phrase)); const start = node.textContent.indexOf(phrase); const range = document.createRange(); range.setStart(node, start); range.setEnd(node, start + phrase.length); const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range); }, phrase);
+  await pick('Describa el procedimiento y los requisitos para ascender a la división inmediata superior.');
+  await cna.click('#ed-reader-cite');
+  ok('lector: la selección se vuelve fuente, con página calculada', await cna.evaluate(() => { const s = window.drafty.getDraft().sources; return s.length === 1 && s[0].id === 'requerimiento-de-informa-1' && s[0].page === 1 && s[0].excerpt === 'Describa el procedimiento y los requisitos para ascender a la división inmediata superior.' && s[0].origin === 'computadora' && !document.getElementById('ed-reader').open; }), await cna.evaluate(() => window.drafty.getDraft().sources));
+  ok('lector: la cita cae en el cursor del borrador', await cna.evaluate(() => { const d = document.getElementById('draft'); return d.value.includes('que le fue notificado.[[requerimiento-de-informa-1]]') && document.activeElement === d; }));
+  ok('lector: el pasaje queda debajo de su documento', await cna.evaluate(() => { const f = document.getElementById('requerimiento-de-informa-1'); return f.classList.contains('is-fragment') && f.previousElementSibling.id === 'doc-requerimiento-de-inf-1'; }));
+  ok('caso: aparece la glosa del pasaje citado', await cna.evaluate(() => { const g = document.querySelector('#pres-document .row .row-glosas'); return !!g && g.textContent.includes('1. Requerimiento de información, p. 1') && g.textContent.includes('Describa el procedimiento'); }));
+
+  // Documento de internet: texto completo pegado, con dos páginas y el agente en marcha
+  mode = 'procesar-on';
+  const longText = 'AVISO de inicio de la investigación de prueba, publicado el 14 de septiembre de 2026.\n' + Array.from({ length: 40 }, (_, i) => 'Párrafo ' + (i + 1) + ' del aviso de prueba, con texto suficiente para ocupar varias líneas de la página y forzar un salto.').join('\n') + '\nFRASE FINAL que vive en la segunda página.';
+  await cna.click('#ed-add summary');
+  await cna.selectOption('#ed-add-origin', 'web');
+  await cna.fill('#ed-add-title', 'Aviso de inicio');
+  await cna.fill('#ed-add-url', 'javascript:alert(1)');
+  await cna.fill('#ed-add-text', longText);
+  await cna.click('#ed-add-form button[type=submit]');
+  ok('documento: rechaza un enlace que no es http', (await cna.$eval('#ed-add-status', e => e.textContent)).includes('http') && await cna.evaluate(() => window.drafty.getDocuments().length === 1));
+  await cna.fill('#ed-add-url', 'https://example.org/aviso');
+  await cna.click('#ed-add-form button[type=submit]');
+  await cna.waitForFunction(() => window.drafty.getDocuments().length === 2 && window.drafty.getDocuments()[1].summarySource !== 'pendiente');
+  const webDoc = (await cna.evaluate(() => window.drafty.getDocuments()))[1];
+  ok('internet: cuenta las páginas y encuentra la fecha', webDoc.pages === 2 && webDoc.origin === 'web' && webDoc.url === 'https://example.org/aviso', webDoc);
+  ok('agente: su resumen y su fecha sustituyen a los calculados', webDoc.summarySource === 'agente' && webDoc.summary === 'Resumen de prueba del agente.' && webDoc.date === '14 de septiembre de 2026' && lastProcess && lastProcess.title === 'Aviso de inicio' && lastProcess.text.startsWith('AVISO de inicio'), [webDoc, lastProcess && Object.keys(lastProcess)]);
+  ok('agente: la tarjeta lo rotula como resumen del agente', await cna.$eval('#' + webDoc.id + ' .doc-summary-label', e => e.textContent) === 'Resumen del agente');
+  await cna.click('#' + webDoc.id + ' .doc-open');
+  await cna.$eval('#draft', e => e.setSelectionRange(e.value.length, e.value.length));
+  await cna.evaluate(() => { const page = document.querySelectorAll('.reader-page')[1]; const node = [...page.childNodes].find(n => n.nodeType === 3 && n.textContent.includes('FRASE FINAL')); const start = node.textContent.indexOf('FRASE FINAL'); const range = document.createRange(); range.setStart(node, start); range.setEnd(node, node.textContent.length); const sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(range); });
+  await cna.click('#ed-reader-cite');
+  ok('lector: un pasaje de la segunda página se cita como p. 2', await cna.evaluate(() => { const s = window.drafty.getDraft().sources.find(x => x.id === 'aviso-de-inicio-1'); return !!s && s.page === 2 && s.excerpt === 'FRASE FINAL que vive en la segunda página.' && s.url === 'https://example.org/aviso'; }), await cna.evaluate(() => window.drafty.getDraft().sources.map(s => [s.id, s.page])));
+  ok('caso: la lista final muestra origen, enlace y fecha de consulta', /^Internet · https:\/\/example\.org\/aviso · consultado el \d{1,2} de [a-z]+ de \d{4}$/.test((await cna.$$eval('ol.notes .note-origin', n => n.map(x => x.textContent))).pop()));
   await cna.click('#pres-chrono-toggle');
-  ok('caso: la cronología se arma con la fuente añadida', (await cna.$$('#pres-chronology tbody tr')).length === 1);
+  ok('caso: la cronología sale de los documentos, en orden de fecha', (await cna.$$eval('#pres-chronology tbody tr', r => r.map(x => x.cells[0].textContent + '|' + x.cells[1].textContent))).join(' / ') === '14 de septiembre de 2026|Aviso de inicio / 17 de noviembre de 2026|Requerimiento de información');
+  await cna.click('#pres-chronology tbody tr:last-child button');
+  ok('caso: la fila de la cronología lleva al documento', await cna.evaluate(() => document.activeElement.id === 'doc-requerimiento-de-inf-1'));
+  ok('caso: la hoja contiene todo su contenido', await cna.evaluate(() => { const sheet = document.getElementById('pres-document').getBoundingClientRect(); const last = document.querySelector('#pres-document ol.notes').getBoundingClientRect(); return last.bottom <= sheet.bottom; }));
   await cna.screenshot({ path: path.join(OUT, 'web-caso.png') });
+  await cna.click('.doc-open');
+  await cna.screenshot({ path: path.join(OUT, 'web-lector.png') });
+  await cna.click('#ed-reader-close');
   await cna.selectOption('#ed-case', 'ejemplo');
   await cna.waitForFunction(() => window.drafty && window.drafty.caseId === 'ejemplo');
   ok('caso: el selector cambia al ejemplo del oficio', (await cna.$$('.source')).length === 3);
   await cna.close();
+  mode = 'valid';
 
   // 7. Borrador vacío
   await page.$eval('#draft', e => { e.focus(); e.select(); });
