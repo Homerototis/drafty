@@ -2,7 +2,7 @@
 
 Drafty es un editor jurídico con fuentes a la vista. Tiene dos versiones: la app nativa para Mac, escrita en SwiftUI, que es la principal, y una versión web en un solo archivo. En la demo, el abogado redacta, cita un fragmento de un acuse, vuelve a ese pasaje desde la cita y revisa una demanda maquetada con una cronología. Hay 180 minutos, cuatro agentes de código y una persona que decide.
 
-Este archivo es la única fuente de verdad sobre el reparto, el contrato, el flujo de ramas y el estado. Codex lo carga por nombre. Claude y Gemini lo cargan a través de `CLAUDE.md` y `GEMINI.md`, que solo apuntan aquí. Muse lo lee al empezar porque su encargo se lo pide. El `README.md` es la portada para quien evalúa el repositorio y no repite el contrato.
+Este archivo es la única fuente de verdad sobre el reparto, el contrato, el flujo de ramas y el estado. Codex lo carga por nombre. Claude y Gemini lo cargan a través de `CLAUDE.md` y `GEMINI.md`, que solo apuntan aquí. Antigravity lo lee al empezar porque su encargo se lo pide. El `README.md` es la portada para quien evalúa el repositorio y no repite el contrato.
 
 ## Cómo usar este documento
 
@@ -25,10 +25,10 @@ Cada agente trabaja en su rama y solo dentro de sus carpetas.
 | --- | --- | --- | --- | --- |
 | Integrador | Claude | `main` | `Package.swift`, `Sources/DraftyCore/`, `Sources/Drafty/App/`, `Tests/`, `index.html`, `pruebas/` y este documento | Fija el punto de partida, registra cambios de contrato, integra las ramas y prueba la demo completa. Construye la versión web. |
 | Modelo A · Editor | Codex | `drafty/editor` | `Sources/Drafty/Editor/` | Borrador, panel con las tres fuentes ficticias, botón «Citar aquí» y retorno al fragmento citado. Conserva el cursor al pulsar el botón y los identificadores de las fuentes al editar. |
-| Modelo B · Presentación | Muse | `drafty/presentacion` | `Sources/Drafty/Presentacion/` | Vista de demanda, notas numeradas y enlazadas, cronología con referencias y exportación a PDF. Incorpora la propuesta de IA si el endpoint está disponible dentro del plazo. |
+| Modelo B · Presentación | Antigravity | `drafty/presentacion` | `Sources/Drafty/Presentacion/` | Vista de demanda, notas numeradas y enlazadas, cronología con referencias y exportación a PDF. Incorpora la propuesta de IA si el endpoint está disponible dentro del plazo. |
 | Modelo C · Apoyo | Gemini | `drafty/apoyo` | `servidor/` | Endpoint de IA para «Sugerir presentación», publicado antes del minuto 100. Revisa las entregas de A y B contra el contrato y pasa los hallazgos al integrador. Compila y abre la app en la Mac después de cada integración. |
 
-Homero decide el alcance, arranca las sesiones de Codex, Muse y Gemini, y pasa los mensajes entre los cuatro.
+Homero decide el alcance, arranca las sesiones de Codex, Antigravity y Gemini, y pasa los mensajes entre los cuatro.
 
 ## Dos versiones
 
@@ -308,7 +308,7 @@ Lee AGENTS.md y dime de qué commit partes con git rev-parse origin/main. Trabaj
 ### Modelo B
 
 ```text
-Lee AGENTS.md y dime de qué commit partes con git rev-parse origin/main. Trabaja en la rama drafty/presentacion y solo dentro de Sources/Drafty/Presentacion. Comprueba primero que swift build y swift test pasan. Implementa la vista de demanda según el contrato, usando Draft.rendered() para las notas. Prioriza la nota enlazada, la cronología y el PDF, y respeta la sección «Memoria». Aplica el corte de IA del minuto 115. Entrega un commit con el resumen de cuatro datos y publica la rama.
+Eres el Modelo B (Presentación) de Drafty. Lee AGENTS.md completo. Trabaja en la rama drafty/presentacion, creada desde origin/main recién traído, y solo dentro de Sources/Drafty/Presentacion. Estás en una Mac: antes de tocar nada ejecuta swift build y swift test y dime si pasan. Si swift build falla en Sources/Drafty/Editor, pásame el error tal cual y no lo arregles. Implementa PresentationPane según el contrato, en este orden: (1) la demanda maquetada a partir de store.draft.rendered(), con cada nota como un número que se puede pulsar y llama a store.openSource; (2) la lista de notas con título y página; (3) el botón «Insertar cronología» con DemoCase.chronology, donde cada fila abre su fuente, y un selector del párrafo tras el que va; (4) los estilos clasico y moderno; (5) exportar a PDF solo la demanda. index.html es la implementación de referencia de esta misma vista en web: reproduce su comportamiento, no su código. Respeta la sección «Memoria». Deja «Sugerir presentación» para el final y solo si el endpoint ya existe. Compila con swift build después de cada paso. Entrega un commit con el resumen de cuatro datos y publícalo con git push -u origin drafty/presentacion.
 ```
 
 ### Modelo C
@@ -338,7 +338,7 @@ Se recorre en la app para Mac. La versión web pasa los pasos 1 a 4, con la impr
 | Repositorio remoto | https://github.com/Homerototis/drafty |
 | Minuto 0 | 11 de diciembre, 18:46 UTC. El minuto 115 cae a las 20:41 UTC y el 180 a las 21:46 UTC. |
 | Editor | Entregado por Codex e integrado en `main` (`84597a6`). Revisado por lectura; nadie lo ha compilado todavía en una Mac. |
-| Presentación | Versión mínima en el esqueleto. Pendiente de implementar. |
+| Presentación | Reasignada a Antigravity en el minuto 75, bajo supervisión del integrador. Muse no llegó a entregar. Pendiente de implementar. |
 | Endpoint de IA | Asignado al Modelo C. Proveedor y clave pendientes de Homero. |
 | Memoria | Sin medir. Objetivo provisional: menos de 100 MB. |
 | Licencia | MIT. |
@@ -362,3 +362,4 @@ El integrador copia aquí cada entrega recibida.
 | «Reparto: Muse en presentación y Gemini de apoyo» | Muse asume el Modelo B. Gemini pasa a Modelo C, con la carpeta `servidor/` y la revisión de entregas. Se añade el contrato del endpoint de IA. |
 | «Base SwiftUI» | La versión principal pasa a ser un paquete de Swift para Mac. En ella, `window.drafty` se convierte en `DraftyStore`, el evento `drafty:draftchange` desaparece porque SwiftUI observa `store.text`, y el reparto va por carpetas en lugar de bloques. El token, los IDs de las fuentes y el contrato del endpoint no cambian. Se añade la meta de memoria. |
 | «Dos versiones» | Se conserva la versión web en `index.html`, a cargo del integrador. El endpoint vuelve a responder con cabeceras para el navegador. El Modelo C confirma en la Mac cada integración. |
+| «Reparto: Antigravity en presentación» | Antigravity sustituye a Muse como Modelo B desde el minuto 75. Trabaja en la Mac y compila la interfaz antes de entregar. El contrato no cambia. |

@@ -62,7 +62,7 @@ Cuatro modelos de código trabajan en el proyecto, cada uno en su rama y en sus 
 | --- | --- | --- |
 | Integrador | Claude | `main` |
 | Editor | Codex | `drafty/editor` |
-| Presentación | Muse | `drafty/presentacion` |
+| Presentación | Antigravity | `drafty/presentacion` |
 | Apoyo | Gemini | `drafty/apoyo` |
 
 El reparto, el contrato, el flujo de ramas y el registro de entregas están en [`AGENTS.md`](AGENTS.md), que es el documento central de coordinación. `CLAUDE.md` y `GEMINI.md` solo remiten a él.
