@@ -1610,6 +1610,60 @@
   .style-accesible ol.notes .note-excerpt,
   .style-accesible ol.notes .note-origin { color: #1f1f1f; }
 
+  /* Cifras destacadas: el número grande con su explicación debajo. */
+  .sheet .cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px 32px; max-width: 62ch; }
+  .sheet .cifra { padding-top: 10px; border-top: 2px solid currentColor; }
+  .sheet .cifra-numero { display: block; font-size: 2.6em; line-height: 1.05; font-weight: 400; letter-spacing: -0.02em; }
+  .sheet .cifra-texto { display: block; margin-top: 6px; font-size: 0.82em; line-height: 1.4; }
+
+  /* Estilo editorial, segunda vuelta: más jerarquía y más aire, al modo de un
+     informe de consultoría. Titular grande con serifa, rótulos pequeños con
+     filete de acento, texto de lectura cómoda, glosas discretas al margen,
+     cajas como idea central y cuadros solo con filetes horizontales. */
+  .sheet.style-editorial { --ed-navy: #051c2c; --ed-blue: #2251ff; --ed-cyan: #00a9f4; --ed-soft: #5f6b76; color: #1c1c1c; font: 400 16.5px/1.7 Georgia, "Iowan Old Style", "Times New Roman", serif; letter-spacing: 0; }
+  .sheet.style-editorial .doc-kicker { display: block; margin: 0 0 20px; padding-top: 12px; border-top: 3px solid var(--ed-blue); width: fit-content; min-width: 96px; font: 600 11px/1.3 var(--ui); letter-spacing: 0.16em; text-transform: uppercase; color: var(--ed-navy); }
+  .sheet.style-editorial h3 { max-width: 20ch; margin: 0 0 16px; font: 400 3em/1.05 Georgia, "Iowan Old Style", "Times New Roman", serif; letter-spacing: -0.02em; text-transform: none; text-align: left; color: var(--ed-navy); }
+  .sheet.style-editorial .sheet-sub { max-width: 52ch; margin: 0 0 48px; padding: 0 0 28px; border-bottom: 1px solid #c9d1d9; font: 400 15px/1.5 var(--ui); color: var(--ed-soft); text-align: left; }
+  .sheet.style-editorial h4 { margin: 44px 0 20px; padding-top: 10px; border-top: 1px solid var(--ed-navy); font: 600 11px/1.3 var(--ui); letter-spacing: 0.16em; text-transform: uppercase; color: var(--ed-navy); }
+  .sheet.style-editorial .row { margin-bottom: 22px; }
+  .sheet.style-editorial p.para { max-width: 60ch; font: inherit; text-align: left; text-indent: 0; color: #1c1c1c; }
+  .sheet.style-editorial .lead { font: 700 0.72em/1 var(--ui); letter-spacing: 0.1em; color: var(--ed-blue); }
+  .sheet.style-editorial sup { top: -0.5em; font-size: 0.68em; }
+  .sheet.style-editorial button.note-ref { min-width: 1.5em; font: 700 1em/1.3 var(--ui); color: var(--ed-blue); }
+  .sheet.style-editorial .row-glosas { display: block; margin-top: 10px; padding: 8px 0 0; border: 0; border-top: 2px solid var(--ed-cyan); color: var(--ed-soft); font: 400 11.5px/1.5 var(--ui); }
+  .sheet.style-editorial .row-glosas { border-left: 0 !important; padding-left: 0 !important; }
+  .sheet.style-editorial .glosa { margin-bottom: 10px; }
+  .sheet.style-editorial .glosa button.source-link { display: block; margin-bottom: 2px; font: 600 11.5px/1.4 var(--ui); color: var(--ed-navy); }
+  .sheet.style-editorial .caja { max-width: 60ch; margin: 10px 0; padding: 4px 0 4px 24px; border: 0; border-left: 4px solid var(--ed-blue); background: none; }
+  .sheet.style-editorial .caja p.para { font: 400 1.35em/1.35 Georgia, "Iowan Old Style", serif; letter-spacing: -0.01em; color: var(--ed-navy); }
+  .sheet.style-editorial .md-h { max-width: 28ch; font-family: Georgia, "Iowan Old Style", serif; font-weight: 400; letter-spacing: -0.01em; color: var(--ed-navy); }
+  .sheet.style-editorial .md-h1 { font-size: 1.9em; line-height: 1.12; }
+  .sheet.style-editorial .md-h2 { font-size: 1.45em; line-height: 1.2; }
+  .sheet.style-editorial .md-h3 { font: 700 0.95em/1.3 var(--ui); letter-spacing: 0; }
+  .sheet.style-editorial .cifra { border-top-color: var(--ed-blue); }
+  .sheet.style-editorial .cifra-numero { font-family: Georgia, "Iowan Old Style", serif; color: var(--ed-navy); }
+  .sheet.style-editorial .cifra-texto { font-family: var(--ui); color: var(--ed-soft); }
+  .sheet.style-editorial figure.cuadro { margin: 16px 0 36px; padding: 16px 0 0; border: 0; border-top: 3px solid var(--ed-navy); }
+  .sheet.style-editorial .cuadro-label { font: 600 11px/1.3 var(--ui); letter-spacing: 0.16em; text-transform: uppercase; color: var(--ed-soft); }
+  .sheet.style-editorial .cuadro-title { margin: 4px 0 14px; font: 400 1.4em/1.2 Georgia, "Iowan Old Style", serif; letter-spacing: -0.01em; color: var(--ed-navy); }
+  .sheet.style-editorial table.chronology { table-layout: auto; font: 400 13.5px/1.45 var(--ui); }
+  .sheet.style-editorial table.chronology th { padding: 8px 16px 8px 0; border: 0; border-bottom: 1px solid var(--ed-navy); background: none; font: 600 10.5px/1.3 var(--ui); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ed-soft); }
+  .sheet.style-editorial table.chronology td { padding: 12px 16px 12px 0; border: 0; border-bottom: 1px solid #dfe5ea; }
+  .sheet.style-editorial table.chronology td:first-child { padding-right: 28px; font-weight: 600; color: var(--ed-navy); white-space: nowrap; }
+  .sheet.style-editorial .cuadro-source { margin-top: 10px; font: 400 11px/1.4 var(--ui); color: var(--ed-soft); }
+  .sheet.style-editorial ol.notes { font: 400 12.5px/1.55 var(--ui); color: var(--ed-soft); }
+  .sheet.style-editorial ol.notes button.source-link { font-weight: 600; color: var(--ed-navy); }
+  @container (min-width: 560px) {
+    .sheet.style-editorial .row { grid-template-columns: minmax(0, 60ch) minmax(140px, 1fr); column-gap: 32px; }
+    .sheet.style-editorial .row.is-wide { grid-template-columns: minmax(0, 1fr); }
+    .sheet.style-editorial .row-glosas { margin-top: 6px; align-self: start; }
+  }
+  /* Folio al pie en la impresión, donde el navegador lo admite. */
+  @page {
+    @bottom-left { content: "Drafty · borrador de trabajo"; font: 9px system-ui, sans-serif; color: #5f6b76; }
+    @bottom-right { content: counter(page); font: 9px system-ui, sans-serif; color: #5f6b76; }
+  }
+
   /* Subconjunto de Markdown en el borrador: títulos y listas. */
   .sheet .md-h { margin: 0; max-width: 62ch; font-weight: 700; line-height: 1.25; }
   .sheet .md-h1 { font-size: 1.35em; }
@@ -1648,7 +1702,7 @@
 SEGUNDO. La respuesta al requerimiento se presentó dentro del plazo concedido.
 
 TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al estimar que no constaba en el expediente. [[resolucion-1]]</textarea>
-  <p id="ed-hint" class="hint">Coloca el cursor donde quieras la cita y pulsa «Citar aquí» en una fuente. Separa los párrafos con una línea en blanco. Admite algo de Markdown: <code># Título</code>, listas con <code>- </code> o <code>1. </code>, <code>**negritas**</code>, <code>*cursivas*</code> y <code>&gt; </code> para una caja de texto.</p>
+  <p id="ed-hint" class="hint">Coloca el cursor donde quieras la cita y pulsa «Citar aquí» en una fuente. Separa los párrafos con una línea en blanco. Admite algo de Markdown: <code># Título</code>, listas con <code>- </code> o <code>1. </code>, <code>**negritas**</code>, <code>*cursivas*</code>, <code>&gt; </code> para una caja de texto y <code>! 10 | explicación</code> para una cifra destacada.</p>
 </section>
 
 <aside id="source-pane" class="pane" aria-label="Fuentes">
@@ -1817,6 +1871,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
   var CNA_DRAFT = [
     'PRIMERO. Club Deportivo Ejemplo, A.C., equipo de la segunda división, comparece en el expediente IO-001-2026 para responder el requerimiento de información que le fue notificado.',
     '> Idea central: el club responde con información general sobre su participación en el mercado y acompaña los documentos que la sustentan.',
+    '! 10 | preguntas generales contiene el requerimiento\n! 10 días | hábiles tiene el club para responder',
     'SEGUNDO. El requerimiento se emitió dentro de la investigación cuyo inicio hizo público la Autoridad Investigadora.',
     'TERCERO. En respuesta a la pregunta 2, el club informa que participa en competiciones profesionales desde la temporada 2019-2020 y que siempre lo ha hecho en la segunda división.',
     'CUARTO. En respuesta a la pregunta 7, sus ingresos provienen, en orden de importancia, de patrocinios locales, de la taquilla y de la transferencia de jugadores. El club no recibe ingresos por derechos de transmisión.',
@@ -2590,6 +2645,17 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
       if (heading) {
         return { type: 'heading', level: heading[1].length, segments: scan(heading[2], cited), cited: cited };
       }
+      // Cifras destacadas: cada línea es «! cifra | explicación».
+      if (lines.every(function (line) { return /^![ \t]+[^|]+\|.+$/.test(line); })) {
+        return {
+          type: 'stats',
+          items: lines.map(function (line) {
+            var parts = line.replace(/^![ \t]+/, '').split('|');
+            return { figure: parts[0].trim(), segments: scan(parts.slice(1).join('|').trim(), cited) };
+          }),
+          cited: cited
+        };
+      }
       var bullets = lines.every(function (line) { return /^[ \t]*[-*][ \t]+\S/.test(line); });
       var numbers = !bullets && lines.every(function (line) { return /^[ \t]*\d+[.)][ \t]+\S/.test(line); });
       if (bullets || numbers) {
@@ -2720,6 +2786,17 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
       heading.setAttribute('aria-level', String(paragraph.level + 3));
       fillSegments(heading, paragraph.segments, false);
       row.appendChild(heading);
+    } else if (paragraph.type === 'stats') {
+      var stats = el('div', 'cifras');
+      paragraph.items.forEach(function (item) {
+        var stat = el('div', 'cifra');
+        stat.appendChild(el('span', 'cifra-numero', item.figure));
+        var caption = el('span', 'cifra-texto');
+        fillSegments(caption, item.segments, false);
+        stat.appendChild(caption);
+        stats.appendChild(stat);
+      });
+      row.appendChild(stats);
     } else if (paragraph.type === 'list') {
       var list = el(paragraph.ordered ? 'ol' : 'ul', 'md-list');
       paragraph.items.forEach(function (segments) {
