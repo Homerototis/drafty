@@ -2,7 +2,9 @@
 /**
  * Drafty · servidor/sugerir.js
  *
- * Endpoint local de IA para «Sugerir presentación».
+ * Servidor local de IA para Drafty:
+ *   - POST /sugerir   Propuesta de estilo y posición de cronología («Sugerir infografía»).
+ *   - POST /procesar  Agente de documentos (resumen breve y fecha principal al cargar una fuente).
  *
  * Proveedor: API de Anthropic en llamada directa (POST /v1/messages), sin SDK ni dependencias.
  * Requisitos: Node 18 o superior (usa http y fetch nativos).
@@ -17,10 +19,14 @@
  * Arranque:
  *   node servidor/sugerir.js
  *
- * Contrato:
+ * Contratos:
  *   POST http://localhost:8787/sugerir
  *   Petición  -> { text, sourceIds, styles, paragraphCount }
  *   Respuesta -> { style, chronologyAfterParagraph }
+ *
+ *   POST http://localhost:8787/procesar
+ *   Petición  -> { title, text }
+ *   Respuesta -> { summary, date }
  */
 
 "use strict";
@@ -34,6 +40,8 @@ const ANTHROPIC_MESSAGES_URL =
   process.env.ANTHROPIC_MESSAGES_URL || "https://api.anthropic.com/v1/messages";
 const UPSTREAM_TIMEOUT_MS = 9000;
 const MAX_BODY_BYTES = 1024 * 1024; // 1 MB
+const MAX_DOCUMENT_CHARS = 12000;
+const MAX_SUMMARY_CHARS = 400;
 
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
@@ -81,7 +89,24 @@ function validarPeticion(body) {
 }
 
 /**
- * Valida la respuesta del modelo contra la petición original.
+ * Valida el cuerpo recibido en POST /procesar.
+ * Devuelve null si es válido, o un mensaje de error si no cumple el contrato.
+ */
+function validarPeticionProcesar(body) {
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return "El cuerpo debe ser un objeto JSON.";
+  }
+  if (typeof body.title !== "string") {
+    return "El campo 'title' debe ser una cadena.";
+  }
+  if (typeof body.text !== "string" || body.text.trim().length === 0) {
+    return "El campo 'text' debe ser una cadena no vacía.";
+  }
+  return null;
+}
+
+/**
+ * Valida la respuesta del modelo para POST /sugerir contra la petición original.
  * Equivale a SuggestionResponse.isValid(for:) en DraftyCore.
  */
 function esRespuestaValida(respuesta, peticion) {
@@ -98,6 +123,32 @@ function esRespuestaValida(respuesta, peticion) {
     chronologyAfterParagraph < 0 ||
     chronologyAfterParagraph >= peticion.paragraphCount
   ) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Valida la respuesta del modelo para POST /procesar.
+ * summary: cadena en español no vacía y <= 400 caracteres.
+ * date: cadena (puede ser vacía si no hay fecha en el documento).
+ */
+function esProcesamientoValido(respuesta) {
+  if (!respuesta || typeof respuesta !== "object" || Array.isArray(respuesta)) {
+    return false;
+  }
+  if (typeof respuesta.summary !== "string") {
+    return false;
+  }
+  const summary = respuesta.summary.trim();
+  if (summary.length === 0 || summary.length > MAX_SUMMARY_CHARS) {
+    return false;
+  }
+  if (typeof respuesta.date !== "string") {
+    return false;
+  }
+  const date = respuesta.date.trim();
+  if (date.length > 160 || /[\r\n]/.test(date)) {
     return false;
   }
   return true;
@@ -140,10 +191,10 @@ function obtenerCabeceraCredencial() {
 }
 
 /**
- * Llamada aislada al proveedor de IA (Anthropic Messages API).
- * Separada del servidor HTTP para facilitar el cambio de proveedor en el futuro.
+ * Única función de llamada al proveedor de IA (Anthropic Messages API).
+ * Separada del servidor HTTP y compartida por /sugerir y /procesar.
  */
-async function sugerirPresentacion(peticion) {
+async function llamarModelo({ system, user }) {
   const authHeader = obtenerCabeceraCredencial();
   if (!authHeader) {
     throw new UpstreamError(
@@ -153,30 +204,13 @@ async function sugerirPresentacion(peticion) {
   }
 
   const model = (process.env.DRAFTY_MODEL || DEFAULT_MODEL).trim();
-  const maxParagraphIndex = peticion.paragraphCount - 1;
-
-  const systemPrompt = [
-    "Eres un asistente de maquetación jurídica para Drafty.",
-    "Debes elegir un estilo de presentación de la lista disponible y el índice del párrafo tras el cual conviene insertar la cronología de hechos.",
-    "Responde únicamente con un objeto JSON válido, sin explicaciones ni texto adicional, con exactamente estas dos claves:",
-    '{"style": "<uno de los estilos permitidos>", "chronologyAfterParagraph": <entero entre 0 y paragraphCount - 1>}',
-  ].join("\n");
-
-  const userPrompt = [
-    `Estilos disponibles: ${JSON.stringify(peticion.styles)}`,
-    `IDs de fuentes citables: ${JSON.stringify(peticion.sourceIds)}`,
-    `Número de párrafos (indexados de 0 a ${maxParagraphIndex}): ${peticion.paragraphCount}`,
-    "",
-    "Texto del borrador:",
-    peticion.text,
-  ].join("\n");
 
   const payload = {
     model,
     max_tokens: 1024,
     output_config: { effort: "low" },
-    system: systemPrompt,
-    messages: [{ role: "user", content: userPrompt }],
+    system,
+    messages: [{ role: "user", content: user }],
   };
 
   const controller = new AbortController();
@@ -229,6 +263,32 @@ async function sugerirPresentacion(peticion) {
     throw new UpstreamError("El modelo no devolvió contenido de texto.", 502);
   }
 
+  return texto;
+}
+
+/**
+ * Propuesta de presentación/infografía para POST /sugerir.
+ */
+async function sugerirPresentacion(peticion) {
+  const maxParagraphIndex = peticion.paragraphCount - 1;
+
+  const systemPrompt = [
+    "Eres un asistente de maquetación jurídica para Drafty.",
+    "Debes elegir un estilo de presentación de la lista disponible y el índice del párrafo tras el cual conviene insertar la cronología de hechos.",
+    "Responde únicamente con un objeto JSON válido, sin explicaciones ni texto adicional, con exactamente estas dos claves:",
+    '{"style": "<uno de los estilos permitidos>", "chronologyAfterParagraph": <entero entre 0 y paragraphCount - 1>}',
+  ].join("\n");
+
+  const userPrompt = [
+    `Estilos disponibles: ${JSON.stringify(peticion.styles)}`,
+    `IDs de fuentes citables: ${JSON.stringify(peticion.sourceIds)}`,
+    `Número de párrafos (indexados de 0 a ${maxParagraphIndex}): ${peticion.paragraphCount}`,
+    "",
+    "Texto del borrador:",
+    peticion.text,
+  ].join("\n");
+
+  const texto = await llamarModelo({ system: systemPrompt, user: userPrompt });
   const sugerencia = parsearJsonModelo(texto);
   if (!esRespuestaValida(sugerencia, peticion)) {
     throw new UpstreamError("La salida del modelo no cumple el contrato de sugerencia.", 502);
@@ -237,6 +297,43 @@ async function sugerirPresentacion(peticion) {
   return {
     style: sugerencia.style,
     chronologyAfterParagraph: sugerencia.chronologyAfterParagraph,
+  };
+}
+
+/**
+ * Agente de documentos para POST /procesar.
+ * Extrae resumen (1 a 3 frases, <= 400 caracteres) y fecha principal literal del texto.
+ */
+async function procesarDocumento(peticion) {
+  const titulo = peticion.title.trim() || "(sin título)";
+  const textoRecortado = peticion.text.slice(0, MAX_DOCUMENT_CHARS);
+
+  const systemPrompt = [
+    "Eres un asistente documental jurídico para Drafty.",
+    "Lee el documento y descríbelo ciñéndote estrictamente a lo que dice el texto, sin añadir nada que no esté en él.",
+    "Responde únicamente con un objeto JSON válido, sin explicaciones ni texto adicional, con exactamente estas dos claves:",
+    '{"summary": "<resumen en español>", "date": "<fecha principal o cadena vacía>"}',
+    "Reglas:",
+    "- 'summary': resumen en español de una a tres frases y no más de 360 caracteres (máximo absoluto 400). Describe qué es el documento, quién lo emite y qué pide o establece.",
+    '- \'date\': la fecha principal del documento tal como aparece escrita en él, o "" si no hay ninguna.',
+  ].join("\n");
+
+  const userPrompt = [
+    `Título del documento: ${titulo}`,
+    "",
+    "Texto del documento:",
+    textoRecortado,
+  ].join("\n");
+
+  const texto = await llamarModelo({ system: systemPrompt, user: userPrompt });
+  const resultado = parsearJsonModelo(texto);
+  if (!esProcesamientoValido(resultado)) {
+    throw new UpstreamError("La salida del modelo no cumple el contrato de procesamiento.", 502);
+  }
+
+  return {
+    summary: resultado.summary.trim(),
+    date: resultado.date.trim(),
   };
 }
 
@@ -290,7 +387,7 @@ function crearServidor() {
       return;
     }
 
-    if (url.pathname !== "/sugerir") {
+    if (url.pathname !== "/sugerir" && url.pathname !== "/procesar") {
       enviarJson(res, 404, { error: "Ruta no encontrada." });
       return;
     }
@@ -308,18 +405,34 @@ function crearServidor() {
       return;
     }
 
-    const errorValidacion = validarPeticion(body);
+    if (url.pathname === "/sugerir") {
+      const errorValidacion = validarPeticion(body);
+      if (errorValidacion) {
+        enviarJson(res, 400, { error: errorValidacion });
+        return;
+      }
+      try {
+        const sugerencia = await sugerirPresentacion(body);
+        enviarJson(res, 200, sugerencia);
+      } catch (err) {
+        const status = err instanceof UpstreamError ? err.statusCode : 502;
+        enviarJson(res, status, { error: err.message || "Error al generar la sugerencia." });
+      }
+      return;
+    }
+
+    // url.pathname === "/procesar"
+    const errorValidacion = validarPeticionProcesar(body);
     if (errorValidacion) {
       enviarJson(res, 400, { error: errorValidacion });
       return;
     }
-
     try {
-      const sugerencia = await sugerirPresentacion(body);
-      enviarJson(res, 200, sugerencia);
+      const resultado = await procesarDocumento(body);
+      enviarJson(res, 200, resultado);
     } catch (err) {
       const status = err instanceof UpstreamError ? err.statusCode : 502;
-      enviarJson(res, status, { error: err.message || "Error al generar la sugerencia." });
+      enviarJson(res, status, { error: err.message || "Error al procesar el documento." });
     }
   });
 }
@@ -328,14 +441,20 @@ if (require.main === module) {
   const server = crearServidor();
   server.listen(PORT, () => {
     const model = (process.env.DRAFTY_MODEL || DEFAULT_MODEL).trim();
-    console.log(`Drafty sugerir escuchando en http://localhost:${PORT}/sugerir (modelo: ${model})`);
+    console.log(
+      `Drafty servidor escuchando en http://localhost:${PORT} (/sugerir, /procesar · modelo: ${model})`
+    );
   });
 }
 
 module.exports = {
   crearServidor,
+  llamarModelo,
   sugerirPresentacion,
+  procesarDocumento,
   validarPeticion,
+  validarPeticionProcesar,
   esRespuestaValida,
+  esProcesamientoValido,
   parsearJsonModelo,
 };
