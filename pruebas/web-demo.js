@@ -103,7 +103,14 @@ const server = http.createServer((req, res) => {
   await page.selectOption('#pres-style', 'clasico');
   ok('3: cambia el estilo', await page.$eval('#pres-document', e => e.classList.contains('style-clasico')));
   ok('3: el estilo clásico no muestra glosas', await page.$$eval('.row-glosas', n => n.every(x => getComputedStyle(x).display === 'none')));
-  await page.selectOption('#pres-style', 'editorial');
+  for (const id of ['maximalista', 'arial', 'rejilla2026', 'editorial']) {
+    await page.selectOption('#pres-style', id);
+    ok('3: estilo ' + id, await page.$eval('#pres-document', (e, id) => e.classList.contains('style-' + id), id));
+  }
+  await page.check('#pres-grid');
+  ok('3: la rejilla se puede mostrar', await page.$eval('#pres-document', e => e.classList.contains('show-grid') && getComputedStyle(e).backgroundImage.includes('gradient')));
+  await page.uncheck('#pres-grid');
+  ok('3: la hoja tiene proporción de página carta', await page.$eval('#pres-document', e => { const r = e.getBoundingClientRect(); return r.width <= 816 && r.height >= 1056; }));
   ok('3: el borrador no cambia con la presentación', (await draftValue()) === beforeChrono);
 
   // 4. Impresión
@@ -244,7 +251,7 @@ const server = http.createServer((req, res) => {
   mode = 'valid';
   await page.click('#pres-suggest');
   await page.waitForSelector('#pres-proposal:not([hidden])');
-  ok('8: petición con las claves del contrato', JSON.stringify(Object.keys(lastRequest)) === '["text","sourceIds","styles","paragraphCount"]' && lastRequest.paragraphCount === 3 && lastRequest.text === start && JSON.stringify(lastRequest.styles) === '["editorial","clasico"]', lastRequest);
+  ok('8: petición con las claves del contrato', JSON.stringify(Object.keys(lastRequest)) === '["text","sourceIds","styles","paragraphCount"]' && lastRequest.paragraphCount === 3 && lastRequest.text === start && JSON.stringify(lastRequest.styles) === '["editorial","maximalista","clasico","arial","rejilla2026"]', lastRequest);
   ok('8: muestra la propuesta sin aplicarla', (await page.$eval('#pres-proposal-text', e => e.textContent)) === 'Propuesta: estilo Clásico, con la cronología después del párrafo 2.' && await page.$('#pres-chronology') === null && await page.$eval('#pres-document', e => e.classList.contains('style-editorial')));
   await page.screenshot({ path: path.join(OUT, 'web-proposal.png') });
   await page.click('#pres-proposal-apply');
