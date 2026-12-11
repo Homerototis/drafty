@@ -1771,7 +1771,32 @@
   /* Formatos de página. Van después de los estilos para mandar sobre su medida. */
   .sheet.format-carta { width: min(100%, 816px); min-height: 1056px; }
   .sheet.format-oficio { width: min(100%, 816px); min-height: 1285px; }
-  .sheet.format-presentacion { width: min(100%, 1280px); min-height: 0; aspect-ratio: 16 / 9; }
+  .sheet.format-presentacion { width: min(100%, 1280px); min-height: 0; }
+  /* Con páginas, la hoja es solo el contenedor: cada página lleva su papel. */
+  .sheet.is-paged { min-height: 0; padding: 0 !important; border: 0; background: none !important; box-shadow: none; }
+  .sheet .lamina { position: relative; aspect-ratio: 16 / 9; overflow: hidden; margin: 0 0 20px; padding: 36px 48px 48px; border: 1px solid #c6c6c6; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12); }
+  .sheet .lamina.is-larga { aspect-ratio: auto; overflow: visible; }
+  .sheet .lamina > :first-child { margin-top: 0; }
+  .sheet .lamina-pie { position: absolute; right: 48px; bottom: 14px; margin: 0; color: #444; font: 700 10px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .format-carta .lamina { aspect-ratio: 8.5 / 11; padding: 64px 56px 56px; }
+  .format-oficio .lamina { aspect-ratio: 216 / 340; padding: 64px 56px 56px; }
+  .format-presentacion .lamina { aspect-ratio: 16 / 9; }
+  .sheet.is-paged.show-grid .lamina { background-image: repeating-linear-gradient(to bottom, transparent 0, transparent calc(var(--u) * 3 - 1px), rgba(11, 106, 143, 0.18) calc(var(--u) * 3 - 1px), rgba(11, 106, 143, 0.18) calc(var(--u) * 3)); }
+  .style-accesible .lamina { background: #fbf5e6; }
+  .style-personalizado .lamina { background: var(--p-paper, #fff); }
+  .style-casa .lamina .doc-cover { margin: -36px -48px 28px; height: 38%; min-height: 110px; }
+  .style-casa.format-carta .lamina .doc-cover, .style-casa.format-oficio .lamina .doc-cover { margin: -64px -56px 32px; height: 150px; min-height: 0; }
+  .style-casa .lamina-portada h3 { max-width: 22ch; }
+  .style-casa .lamina > h4 { margin: 0 0 20px; padding: 0 0 8px; border: 0; border-bottom: 3px solid var(--k-blue); font: 700 1.55em/1.15 Georgia, "Iowan Old Style", serif; letter-spacing: -0.01em; text-transform: none; color: #0b0b0b; }
+  .style-casa .lamina > h4.notes-heading { border-bottom-color: var(--k-magenta); }
+  .style-casa .lamina-indice { display: grid; align-content: center; }
+  .style-casa .lamina-indice .doc-index { margin: 0; }
+  @media print {
+    .sheet .lamina { aspect-ratio: auto; overflow: visible; min-height: 0; margin: 0; padding: 0; border: 0; box-shadow: none; break-after: page; }
+    .sheet .lamina:last-child { break-after: auto; }
+    .sheet .lamina-pie { position: static; margin-top: 12px; text-align: right; }
+    .style-casa .lamina .doc-cover { margin: 0 0 20px; height: 110px; }
+  }
   @container (min-width: 900px) {
     .sheet.format-presentacion .row { grid-template-columns: minmax(0, 62ch) minmax(200px, 1fr); }
     .sheet.format-presentacion .row.is-wide, .sheet.format-presentacion .row.is-box { grid-template-columns: minmax(0, 1fr); }
@@ -1855,7 +1880,7 @@
   <label class="case-picker">Caso
     <select id="ed-case">
       <option value="cna">Respuesta a un requerimiento</option>
-      <option value="adeudo">Demanda de pago, con cantidades</option>
+      <option value="adeudo">Demanda mercantil por honorarios</option>
       <option value="ejemplo">Ejemplo: oficio y acuse</option>
     </select>
   </label>
@@ -2066,9 +2091,11 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
 
   // El caso se elige con ?caso=cna, ?caso=adeudo o ?caso=ejemplo. Por defecto, el del requerimiento.
   var ADEUDO_DRAFT = [
-    'PRIMERO. La demandada adeuda a mi representada $1,250,000.00 por las facturas vencidas del contrato de suministro.',
-    'SEGUNDO. La demandada sostendrá que mi representada le debe $310,000.00 por penalizaciones de entrega. Aun si esa cantidad fuera cierta, el saldo a favor de mi representada sería de $940,000.00.',
-    'TERCERO. Por lo anterior, se reclama el pago del saldo y de los intereses que se sigan generando.'
+    'PRIMERO. Las partes celebraron un contrato de servicios de consultoría. Mi representada prestó los servicios y emitió las facturas correspondientes.',
+    'SEGUNDO. La demandada adeuda a mi representada $1,250,000.00 por honorarios devengados y no pagados.',
+    'TERCERO. La demandada sostendrá que mi representada le debe $310,000.00 por penalizaciones. Aun si esa cantidad fuera cierta, el saldo a favor de mi representada sería de $940,000.00.',
+    '> La controversia se reduce a una resta: aun aceptando la cifra de la demandada, hay un saldo a favor de la actora.',
+    'CUARTO. Por lo anterior, se reclama en la vía oral mercantil el pago del saldo y de los intereses que se sigan generando.'
   ].join('\n\n');
   var requestedCase = new URLSearchParams(location.search).get('caso');
   var caseId = requestedCase === 'ejemplo' || requestedCase === 'adeudo' ? requestedCase : 'cna';
@@ -2755,7 +2782,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
 
   var CASES = {
     ejemplo: { title: 'Escrito de demanda', sub: 'Caso ficticio para demostración', section: 'Hechos' },
-    adeudo: { title: 'Demanda de pago', sub: 'Caso ficticio para demostración. Las partes y las cantidades son inventadas.', section: 'Hechos' },
+    adeudo: { title: 'Demanda oral mercantil', sub: 'Caso ficticio para demostración. Las partes y las cantidades son inventadas.', section: 'Hechos' },
     cna: { title: 'Desahogo de requerimiento de información', sub: 'Caso de demostración. El club y el requerimiento son ficticios.', section: 'Respuesta' }
   };
   var currentCase = CASES[window.drafty.caseId] || CASES.ejemplo;
@@ -2770,6 +2797,8 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     oficio: { label: 'Oficio', page: '216mm 340mm', margin: '2.2cm 2cm' },
     presentacion: { label: 'Presentación 16:9', page: '338.67mm 190.5mm', margin: '1.4cm 1.6cm' }
   };
+  // ?continuo=1 deja la hoja como una tira sin paginar.
+  var CONTINUOUS = new URLSearchParams(location.search).has('continuo');
   var pageRule = document.createElement('style');
   pageRule.id = 'pres-page-size';
   document.head.appendChild(pageRule);
@@ -3143,6 +3172,37 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     return bars.length >= 2 ? { bars: bars, after: Math.max.apply(null, bars.map(function (bar) { return bar.paragraph; })) } : null;
   }
 
+  // Detección propia: cantidades de dinero escritas en el borrador, cada una
+  // con las palabras que la preceden como rótulo. Una cantidad que es justo la
+  // diferencia de las dos primeras se trata como el saldo y no se dibuja.
+  function detectChart(paragraphs) {
+    var bars = [];
+    paragraphs.forEach(function (text, paragraph) {
+      if (/^[!#]/.test(text)) { return; }
+      var pattern = /\$[ ]?\d{1,3}(?:,\d{3})*(?:\.\d+)?(?:[ ]mill(?:ones|ón))?/g;
+      var match;
+      while ((match = pattern.exec(text)) !== null) {
+        var before = text.slice(0, match.index).replace(/\[\[[a-z0-9-]+\]\]/g, function (token) { return new Array(token.length + 1).join(' '); });
+        var words = /(?:\S+[ ]+){1,4}$/.exec(before);
+        var labelStart = words ? words.index : match.index;
+        var labelEnd = match.index;
+        while (labelEnd > labelStart && text[labelEnd - 1] === ' ') { labelEnd -= 1; }
+        while (labelStart < labelEnd && /[ .,;:]/.test(text[labelStart])) { labelStart += 1; }
+        if (labelEnd - labelStart < 3) { continue; }
+        bars.push({ paragraph: paragraph, amountStart: match.index, amountEnd: match.index + match[0].length, labelStart: labelStart, labelEnd: labelEnd });
+      }
+    });
+    var chart = readChart({ chart: { bars: bars } }, paragraphs);
+    if (!chart) { return null; }
+    if (chart.bars.length >= 3 && Math.abs(Math.abs(chart.bars[0].value - chart.bars[1].value) - chart.bars[2].value) < 0.5) {
+      chart.balance = { paragraph: chart.bars[2].paragraph, amount: chart.bars[2].amount };
+      chart.bars = chart.bars.slice(0, 2);
+    }
+    chart.after = Math.max.apply(null, chart.bars.map(function (bar) { return bar.paragraph; }));
+    chart.detected = true;
+    return chart;
+  }
+
   // Gráfica de barras en SVG. Las longitudes salen de las cantidades del
   // borrador; si un párrafo cambia, la gráfica se retira.
   function chartFigure(rawParagraphs) {
@@ -3182,7 +3242,10 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     if (chart.bars.length === 2) {
       var difference = Math.abs(chart.bars[0].value - chart.bars[1].value);
       var formatted = difference.toLocaleString('es-MX', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-      figure.appendChild(el('p', 'cuadro-diferencia', 'Diferencia entre ambas, calculada por Drafty: ' + (/\$/.test(chart.bars[0].amount) ? '$' : '') + formatted));
+      var shown = (/\$/.test(chart.bars[0].amount) ? '$' : '') + formatted;
+      var balance = chart.balance && parseAmount(chart.balance.amount) !== null && Math.abs(parseAmount(chart.balance.amount) - difference) < 0.5 && (rawParagraphs[chart.balance.paragraph] || '').indexOf(chart.balance.amount) !== -1;
+      figure.appendChild(el('p', 'cuadro-diferencia', 'Diferencia entre ambas, calculada por Drafty: ' + shown +
+        (balance ? '. Coincide con el saldo que afirma el párrafo ' + (chart.balance.paragraph + 1) + '.' : '')));
     }
     figure.appendChild(el('p', 'cuadro-source', 'Fuente: cantidades tal como aparecen en los párrafos ' + chart.bars.map(function (bar) { return bar.paragraph + 1; }).filter(function (n, i, all) { return all.indexOf(n) === i; }).join(' y ') + ' de este escrito.'));
     return figure;
@@ -3254,6 +3317,50 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     return row;
   }
 
+  // Presentación 16:9: reparte el documento en láminas del mismo tamaño. Un
+  // bloque que no cabe en la lámina actual pasa a la siguiente.
+  function paginateSlides(body) {
+    var title = state.title.trim() || currentCase.title;
+    var visible = function (node) { return node && getComputedStyle(node).display !== 'none'; };
+    var pick = function (selector) { return doc.querySelector(':scope > ' + selector); };
+    var front = [pick('.doc-cover'), pick('.doc-kicker'), pick('h3'), pick('.sheet-sub')].filter(Boolean);
+    var index = pick('.doc-index');
+    var flow = Array.prototype.slice.call(body.children);
+    var notesHeading = pick('.notes-heading');
+    var notes = pick('ol.notes');
+    var oldFooter = pick('.doc-footer');
+    var slides = [];
+    function newSlide(extraClass) {
+      var slide = el('section', 'lamina' + (extraClass ? ' ' + extraClass : ''));
+      doc.appendChild(slide);
+      slides.push(slide);
+      return slide;
+    }
+    var first = newSlide('lamina-portada');
+    front.forEach(function (node) { first.appendChild(node); });
+    if (visible(index)) { newSlide('lamina-indice').appendChild(index); } else if (index) { first.appendChild(index); }
+    var current = newSlide();
+    flow.concat([notesHeading, notes].filter(Boolean)).forEach(function (block) {
+      current.appendChild(block);
+      if (current.children.length > 1 && current.scrollHeight > current.clientHeight + 1) {
+        current = newSlide();
+        current.appendChild(block);
+      }
+    });
+    doc.removeChild(body);
+    if (oldFooter) { doc.removeChild(oldFooter); }
+    slides = slides.filter(function (slide) {
+      if (slide.children.length) { return true; }
+      doc.removeChild(slide);
+      return false;
+    });
+    slides.forEach(function (slide, number) {
+      // Un bloque más alto que una lámina la alarga, en vez de recortarse.
+      if (slide.scrollHeight > slide.clientHeight + 1) { slide.classList.add('is-larga'); }
+      slide.appendChild(el('p', 'lamina-pie', 'Drafty · ' + title + ' · ' + (number + 1) + ' de ' + slides.length));
+    });
+  }
+
   function wideRow(node) {
     var row = el('div', 'row is-wide');
     row.appendChild(node);
@@ -3270,7 +3377,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
       state.chronologyAfter = count - 1;
     }
 
-    doc.className = 'sheet style-' + state.style + ' format-' + state.format + (state.grid ? ' show-grid' : '');
+    doc.className = 'sheet style-' + state.style + ' format-' + state.format + (state.grid ? ' show-grid' : '') + (CONTINUOUS ? '' : ' is-paged');
     var format = FORMATS[state.format];
     pageRule.textContent = '@page { size: ' + format.page + '; margin: ' + format.margin + '; } @page casa { size: ' + format.page + '; margin: ' + format.margin + '; }';
     applyCustom();
@@ -3368,6 +3475,9 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     }
     doc.appendChild(el('p', 'doc-footer', 'Drafty · ' + (state.title.trim() || currentCase.title)));
 
+    // Si el contenido no cabe en una página, se añaden páginas.
+    if (!CONTINUOUS) { paginateSlides(body); }
+
     renderControls(count, hasFacts);
   }
 
@@ -3397,7 +3507,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
         extra.hidden = false;
         document.getElementById('pres-plan-quote').textContent = 'Formato ' + FORMATS[plan.format].label + '. ' +
           (plan.pullQuote ? 'Cita destacada, tomada del párrafo ' + (plan.pullQuote.paragraph + 1) + ': «' + state.proposal.quoteText + '»' : 'Sin cita destacada.') +
-          (state.proposal.chart ? ' Gráfica de barras con ' + state.proposal.chart.bars.map(function (bar) { return '«' + bar.amount + '» (' + bar.label + ')'; }).join(' frente a ') + '.' : '') +
+          (state.proposal.chart ? ' Gráfica de barras' + (state.proposal.chart.detected ? ', detectada por Drafty en el borrador,' : '') + ' con ' + state.proposal.chart.bars.map(function (bar) { return '«' + bar.amount + '» (' + bar.label + ')'; }).join(' frente a ') + '.' : '') +
           (state.proposal.stats.length ? ' Cifras tomadas de las fuentes: ' + state.proposal.stats.map(function (stat) { return '«' + stat.figure + '» (' + stat.title + ')'; }).join(', ') + '.' : '');
         var titleLabel = document.getElementById('pres-plan-title-label');
         titleLabel.hidden = !plan.exhibitTitle;
@@ -3470,7 +3580,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
           chronologyAfterParagraph: data.chronologyAfterParagraph,
           plan: data,
           stats: readStats(data, request.documents),
-          chart: readChart(data, request.paragraphs),
+          chart: readChart(data, request.paragraphs) || detectChart(request.paragraphs),
           quoteText: data.pullQuote ? request.paragraphs[data.pullQuote.paragraph].slice(data.pullQuote.start, data.pullQuote.end) : ''
         };
         document.getElementById('pres-plan-title-accept').checked = false;

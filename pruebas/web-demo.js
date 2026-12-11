@@ -10,7 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const BASE = 'file://' + path.resolve(__dirname, '..', 'index.html');
-const URL = BASE + '?caso=ejemplo&estilo=editorial';
+const URL = BASE + '?caso=ejemplo&estilo=editorial&continuo=1';
 const DOCX = path.resolve(__dirname, '..', 'ejemplos', 'requerimiento-simulado.docx');
 const OUT = fs.mkdtempSync(path.join(os.tmpdir(), 'drafty-web-'));
 let failed = 0;
@@ -31,10 +31,10 @@ const server = http.createServer((req, res) => {
     }
     lastRequest = JSON.parse(body);
     if (mode === 'plan-barras') {
-      const p0 = lastRequest.paragraphs[0], p1 = lastRequest.paragraphs[1];
+      const p0 = lastRequest.paragraphs[1], p1 = lastRequest.paragraphs[2];
       const bar = (paragraph, text, amount, label) => ({ paragraph, amountStart: text.indexOf(amount), amountEnd: text.indexOf(amount) + amount.length, labelStart: text.indexOf(label), labelEnd: text.indexOf(label) + label.length });
       res.writeHead(200, { ...cors, 'Content-Type': 'application/json' });
-      return res.end(JSON.stringify({ version: 1, style: 'casa', format: 'carta', chronologyAfterParagraph: 0, pullQuote: null, stats: [], chart: { type: 'bars', bars: [bar(0, p0, '$1,250,000.00', 'adeuda a mi representada'), bar(1, p1, '$310,000.00', 'mi representada le debe'), { paragraph: 1, amountStart: 0, amountEnd: 9, labelStart: 0, labelEnd: 5 }] }, exhibitTitle: '' }));
+      return res.end(JSON.stringify({ version: 1, style: 'casa', format: 'carta', chronologyAfterParagraph: 0, pullQuote: null, stats: [], chart: { type: 'bars', bars: [bar(1, p0, '$1,250,000.00', 'adeuda a mi representada'), bar(2, p1, '$310,000.00', 'mi representada le debe'), { paragraph: 1, amountStart: 0, amountEnd: 9, labelStart: 0, labelEnd: 5 }] }, exhibitTitle: '' }));
     }
     if (mode === 'plan' || mode === 'plan-malo') {
       const text = lastRequest.paragraphs[0];
@@ -240,7 +240,7 @@ const server = http.createServer((req, res) => {
   // 6d. Caso del requerimiento: documentos completos, procesados y citados desde el lector
   const cna = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   cna.on('pageerror', e => errors.push(String(e)));
-  await cna.goto(BASE + '?estilo=editorial');
+  await cna.goto(BASE + '?estilo=editorial&continuo=1');
   ok('caso: por defecto abre el del requerimiento, sin fuentes', await cna.evaluate(() => window.drafty.caseId === 'cna' && window.drafty.getDraft().sources.length === 0 && window.drafty.getDocuments().length === 0 && document.getElementById('draft').value.startsWith('PRIMERO. Club Deportivo Ejemplo')));
   ok('caso: título propio y caja de texto', await cna.evaluate(() => document.querySelector('#pres-document h3').textContent === 'Desahogo de requerimiento de información' && document.querySelectorAll('#pres-document .caja').length === 1 && document.getElementById('pres-chrono-toggle').disabled));
   ok('caso: cifras destacadas con su explicación', await cna.evaluate(() => { const c = document.querySelectorAll('#pres-document .cifra'); return c.length === 2 && c[0].querySelector('.cifra-numero').textContent === '10' && c[1].querySelector('.cifra-numero').textContent === '10 días' && c[1].querySelector('.cifra-texto').textContent === 'hábiles tiene el club para responder' && parseFloat(getComputedStyle(c[0].querySelector('.cifra-numero')).fontSize) >= 2.4 * parseFloat(getComputedStyle(c[0]).fontSize); }));
@@ -331,14 +331,15 @@ const server = http.createServer((req, res) => {
   await casa.click('.doc-index-item:last-child .doc-index-link');
   ok('casa: el índice lleva a su apartado', await casa.evaluate(() => document.activeElement.textContent === 'Documentos que se acompañan'));
   ok('casa: titular con serifa en negrita y texto fino sin serifa', await casa.evaluate(() => { const h = getComputedStyle(document.querySelector('#pres-document h3')); const p = getComputedStyle(document.querySelector('#pres-document p.para')); return Number(h.fontWeight) >= 700 && /Georgia/.test(h.fontFamily) && parseFloat(h.fontSize) >= 3 * parseFloat(p.fontSize) && Number(p.fontWeight) <= 300 && /Helvetica|Arial/.test(p.fontFamily); }));
-  ok('casa: columna de texto estrecha y nada queda recortado', await casa.evaluate(() => { const sheet = document.getElementById('pres-document').getBoundingClientRect(); const p = document.querySelector('#pres-document p.para'); const last = document.querySelector('#pres-document .doc-footer').getBoundingClientRect(); return p.getBoundingClientRect().width <= 54 * 14 * 0.62 && last.bottom <= sheet.bottom + 1 && [...document.querySelectorAll('#pres-document .row')].every(r => r.getBoundingClientRect().right <= sheet.right + 1); }));
+  ok('páginas: el contenido se reparte en páginas carta y nada queda recortado', await casa.evaluate(() => { const l = [...document.querySelectorAll('#pres-document .lamina')]; const p = document.querySelector('#pres-document p.para'); return l.length >= 2 && p.getBoundingClientRect().width <= 54 * 14 * 0.62 && l.filter(x => !x.classList.contains('is-larga')).every(x => Math.abs(x.clientWidth / x.clientHeight - 8.5 / 11) < 0.02 && x.scrollHeight <= x.clientHeight + 1) && [...document.querySelectorAll('#pres-document .row')].every(r => { const lam = r.closest('.lamina'); const box = lam.getBoundingClientRect(); const rr = r.getBoundingClientRect(); return lam.classList.contains('is-larga') || (rr.bottom <= box.bottom + 1 && rr.right <= box.right + 1); }); }));
   ok('casa: espacio para imagen con su pie', await casa.evaluate(() => { const f = document.querySelector('#pres-document figure.imagen'); return !!f && f.querySelector('figcaption').textContent === 'Organigrama del club' && f.querySelector('.imagen-marco').getBoundingClientRect().height > 80; }));
-  ok('casa: portada y pie con el título', await casa.evaluate(() => getComputedStyle(document.querySelector('.doc-cover')).display === 'block' && document.querySelector('.doc-footer').textContent === 'Drafty · Desahogo de requerimiento de información'));
-  ok('formato: carta por defecto', await casa.evaluate(() => { const d = document.getElementById('pres-document'); return d.classList.contains('format-carta') && d.getBoundingClientRect().width <= 816 && document.getElementById('pres-page-size').textContent.includes('215.9mm 279.4mm'); }));
+  ok('casa: portada, y cada página con su pie numerado', await casa.evaluate(() => { const pies = [...document.querySelectorAll('#pres-document .lamina-pie')].map(x => x.textContent); return getComputedStyle(document.querySelector('.doc-cover')).display === 'block' && pies.length >= 2 && pies[0] === 'Drafty · Desahogo de requerimiento de información · 1 de ' + pies.length && pies[pies.length - 1].endsWith(pies.length + ' de ' + pies.length); }));
+  ok('formato: carta por defecto', await casa.evaluate(() => { const d = document.getElementById('pres-document'); return d.classList.contains('format-carta') && d.classList.contains('is-paged') && d.getBoundingClientRect().width <= 816 && document.getElementById('pres-page-size').textContent.includes('215.9mm 279.4mm'); }));
   await casa.selectOption('#pres-format', 'oficio');
-  ok('formato: oficio, misma anchura y más alto', await casa.evaluate(() => { const r = document.getElementById('pres-document').getBoundingClientRect(); return r.width <= 816 && r.height >= 1285 && document.getElementById('pres-page-size').textContent.includes('216mm 340mm'); }));
+  ok('formato: oficio, misma anchura y páginas más altas', await casa.evaluate(() => { const d = document.getElementById('pres-document'); const l = [...d.querySelectorAll('.lamina:not(.is-larga)')]; return d.getBoundingClientRect().width <= 816 && l.length >= 1 && l.every(x => Math.abs(x.clientWidth / x.clientHeight - 216 / 340) < 0.02) && document.getElementById('pres-page-size').textContent.includes('216mm 340mm'); }));
   await casa.selectOption('#pres-format', 'presentacion');
-  ok('formato: presentación 16:9, apaisada', await casa.evaluate(() => { const d = document.getElementById('pres-document'); return d.classList.contains('format-presentacion') && document.getElementById('pres-page-size').textContent.includes('338.67mm 190.5mm') && getComputedStyle(d).aspectRatio.replace(/\s/g, '') === '16/9'; }));
+  ok('formato: presentación 16:9, apaisada', await casa.evaluate(() => { const d = document.getElementById('pres-document'); return d.classList.contains('format-presentacion') && document.getElementById('pres-page-size').textContent.includes('338.67mm 190.5mm') && [...d.querySelectorAll('.lamina')].length >= 3 && [...d.querySelectorAll('.lamina:not(.is-larga)')].every(l => l.scrollHeight <= l.clientHeight + 1 && Math.abs(l.clientWidth / l.clientHeight - 16 / 9) < 0.03); }));
+  ok('formato: en 16:9 nada se sale de su lámina y cada una lleva su pie', await casa.evaluate(() => { const l = [...document.querySelectorAll('#pres-document .lamina')]; return l.every(x => x.querySelector('.lamina-pie')) && !!l[0].querySelector('h3') && [...document.querySelectorAll('#pres-document .row')].every(r => { const lam = r.closest('.lamina'); const box = lam.getBoundingClientRect(); const rr = r.getBoundingClientRect(); return lam.classList.contains('is-larga') || (rr.bottom <= box.bottom + 1 && rr.right <= box.right + 1); }) && l[l.length - 1].querySelector('.lamina-pie').textContent.endsWith(l.length + ' de ' + l.length); }));
   await casa.selectOption('#pres-format', 'carta');
   await casa.selectOption('#pres-style', 'clasico');
   ok('casa: los demás estilos no muestran índice ni portada', await casa.evaluate(() => getComputedStyle(document.querySelector('.doc-index')).display === 'none' && getComputedStyle(document.querySelector('.doc-cover')).display === 'none'));
@@ -352,7 +353,7 @@ const server = http.createServer((req, res) => {
   // 6f. Director editorial: plan con rangos, revisión y texto propuesto aparte
   const dir = await browser.newPage({ viewport: { width: 1500, height: 1000 } });
   dir.on('pageerror', e => errors.push(String(e)));
-  await dir.goto(BASE + '?estilo=clasico');
+  await dir.goto(BASE + '?estilo=clasico&continuo=1');
   await dir.evaluate(() => window.drafty.addDocument({ title: 'Aviso de inicio', text: 'AVISO publicado el 14 de septiembre de 2026.', origin: 'web', url: 'https://example.org' }));
   const before = await dir.$eval('#draft', e => e.value);
   mode = 'plan';
@@ -385,8 +386,8 @@ const server = http.createServer((req, res) => {
   // 6g. Gráfica de barras propuesta por el director editorial
   const bars = await browser.newPage({ viewport: { width: 1500, height: 1400 } });
   bars.on('pageerror', e => errors.push(String(e)));
-  await bars.goto(BASE + '?caso=adeudo');
-  ok('barras: caso con cantidades', await bars.evaluate(() => window.drafty.caseId === 'adeudo' && document.getElementById('draft').value.includes('$1,250,000.00') && document.querySelector('#pres-document h3').textContent === 'Demanda de pago'));
+  await bars.goto(BASE + '?caso=adeudo&continuo=1');
+  ok('barras: caso con cantidades', await bars.evaluate(() => window.drafty.caseId === 'adeudo' && document.getElementById('draft').value.includes('$1,250,000.00') && document.querySelector('#pres-document h3').textContent === 'Demanda oral mercantil'));
   const barsDraft = await bars.$eval('#draft', e => e.value);
   mode = 'plan-barras';
   await bars.click('#pres-suggest');
@@ -395,12 +396,19 @@ const server = http.createServer((req, res) => {
   await bars.click('#pres-proposal-apply');
   ok('barras: dos barras proporcionales a sus cantidades; la inválida se descarta', await bars.evaluate(() => { const r = [...document.querySelectorAll('#pres-chart rect')].map(x => Number(x.getAttribute('width'))); return r.length === 2 && Math.abs(r[1] / r[0] - 310000 / 1250000) < 0.001; }));
   ok('barras: rótulos y cantidades literales, y la diferencia calculada por el código', await bars.evaluate(() => { const f = document.getElementById('pres-chart'); return [...f.querySelectorAll('.gb-rotulo')].map(t => t.textContent).join('|') === 'adeuda a mi representada|mi representada le debe' && [...f.querySelectorAll('.gb-cantidad')].map(t => t.textContent).join('|') === '$1,250,000.00|$310,000.00' && f.querySelector('.cuadro-diferencia').textContent === 'Diferencia entre ambas, calculada por Drafty: $940,000.00' && f.querySelector('.cuadro-label').textContent === 'Cuadro 1'; }));
-  ok('barras: va tras el último párrafo que cita y entra en el índice', await bars.evaluate(() => document.getElementById('pres-chart').closest('.row').previousElementSibling.textContent.startsWith('SEGUNDO.') && [...document.querySelectorAll('.doc-index-label')].some(x => x.textContent === 'Comparación de cantidades')));
+  ok('barras: va tras el último párrafo que cita y entra en el índice', await bars.evaluate(() => document.getElementById('pres-chart').closest('.row').previousElementSibling.textContent.startsWith('TERCERO.') && [...document.querySelectorAll('.doc-index-label')].some(x => x.textContent === 'Comparación de cantidades')));
   ok('barras: el borrador no cambia', (await bars.$eval('#draft', e => e.value)) === barsDraft);
   await (await bars.$('#pres-document')).screenshot({ path: path.join(OUT, 'web-barras.png') });
   await bars.$eval('#draft', e => { const i = e.value.indexOf('$310,000.00'); e.focus(); e.setSelectionRange(i + 1, i + 2); });
   await bars.keyboard.type('4');
   ok('barras: si cambia una cantidad, la gráfica se retira', await bars.evaluate(() => !document.getElementById('pres-chart')));
+  await bars.reload();
+  mode = 'plan';
+  await bars.click('#pres-suggest');
+  await bars.waitForSelector('#pres-proposal:not([hidden])');
+  ok('barras: si el agente no la propone, Drafty la detecta en el borrador', (await bars.$eval('#pres-plan-quote', e => e.textContent)).includes('Gráfica de barras, detectada por Drafty en el borrador, con «$1,250,000.00» (adeuda a mi representada) frente a «$310,000.00» (mi representada le debe).'), await bars.$eval('#pres-plan-quote', e => e.textContent));
+  await bars.click('#pres-proposal-apply');
+  ok('barras: la diferencia calculada se coteja con el saldo del escrito', (await bars.$eval('#pres-chart .cuadro-diferencia', e => e.textContent)) === 'Diferencia entre ambas, calculada por Drafty: $940,000.00. Coincide con el saldo que afirma el párrafo 3.' && (await bars.$$('#pres-chart rect')).length === 2);
   await bars.close();
   mode = 'valid';
 
