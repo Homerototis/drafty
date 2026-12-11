@@ -19,7 +19,7 @@ Este archivo es la única fuente de verdad sobre el reparto, el contrato, el flu
 
 ## Situación actual
 
-Actualizado por el integrador en el minuto 165 (21:31 UTC). Si tu copia de este documento no trae esta sección con esta hora, está atrasada: ejecuta `git fetch origin` y `git merge origin/main` antes de seguir.
+Actualizado por el integrador a las 21:42 UTC. Si tu copia de este documento no trae esta sección con esta hora, está atrasada: ejecuta `git fetch origin` y `git merge origin/main` antes de seguir.
 
 - **Integrado en `main`:** el editor de Codex, la presentación de Muse y el servidor de Gemini. La app compila y abre en macOS.
 - **Foco de la última hora: la versión web**, que es la que Homero está probando en vivo. Tres trabajos en paralelo, cada uno en su parte de `index.html` o fuera de él:
@@ -30,7 +30,7 @@ Actualizado por el integrador en el minuto 165 (21:31 UTC). Si tu copia de este 
 - **Nombre del botón de IA:** «Sugerir infografía», no «Sugerir presentación». La ruta y el contrato no cambian.
 - **Caso de la demo:** un club ficticio de la segunda división responde un requerimiento de información dentro de la investigación IO-001-2026 de la Comisión Nacional Antimonopolio. La versión web abre con ese borrador y sin fuentes; los documentos se añaden en vivo desde internet, desde la computadora (`ejemplos/requerimiento-simulado.docx`) y desde Google Drive. El caso del oficio y el acuse sigue disponible con `?caso=ejemplo`, y es el que usa la app para Mac.
 - **Sin comprobar:** el endpoint con una credencial real y el recorrido manual en la app.
-- **Plazo:** fin a las 21:46 UTC. Lo que no esté publicado a las 21:35 UTC no entra.
+- **Plazo:** corte a las 22:30 UTC (16:30 en México). De ahí a las 23:00 UTC se graba el video y se sube todo.
 
 ## Reparto
 
@@ -354,6 +354,28 @@ La idea de producto es que el usuario conecte su propio agente a Drafty por MCP,
 
 No entra hoy porque invierte el sentido de la conexión (el modelo llama a la app, no al revés) y eso toca las dos versiones de la interfaz a menos de una hora del corte. El contrato de `POST /sugerir` no cambia: la validación y la pantalla de revisión que se construyen hoy son las que reutilizará la vía MCP. El detalle de cómo encaja está en «Siguiente etapa: director editorial y motor de rejilla».
 
+### Director editorial: `POST /plan`
+
+```text
+POST http://localhost:8787/plan
+Content-Type: application/json
+
+Petición  → { paragraphs, styles, formats, documents }
+Respuesta → { version: 1, style, format, chronologyAfterParagraph,
+              pullQuote: { paragraph, start, end, accentStart, accentEnd } | null,
+              stats: [{ document, start, end, contextStart, contextEnd }],
+              exhibitTitle }
+```
+
+- `paragraphs` son los párrafos del borrador, en orden. Los rangos de la respuesta se cuentan en unidades UTF-16 dentro del párrafo indicado.
+- El modelo no devuelve posiciones: devuelve la frase que elige, y el servidor la busca en el párrafo. Si no aparece carácter por carácter, o si contiene un token `[[id]]`, esa cita se descarta y el plan sigue sin ella. Lo que no es literal nunca llega a la página.
+- `documents` son los documentos fuente, con `id`, `title` y `text`. `stats` trae hasta tres cifras o plazos citados de ellos: el rango de la cifra y el de la frase que la contiene, dentro del texto del documento. Las que no aparecen tal cual se descartan. El agente no calcula plazos: solo cita.
+- Un estilo, un formato o un índice de párrafo fuera de lo permitido sí invalidan el plan entero, y el servidor responde 502.
+- `accentStart` y `accentEnd` marcan las palabras que llevan color de acento; van dentro de la cita o son nulos.
+- `exhibitTitle` es texto nuevo, de 110 caracteres como máximo. No se aplica solo: el usuario lo acepta marcando una casilla.
+- La página vuelve a validar el plan (`validatePlan`) y la app lo hará con `LayoutPlan.isValid(for:styles:)`. Un plan inválido se rechaza entero.
+- Un servidor que no conoce `/plan` responde 404 y la página usa `/sugerir`, que sigue igual para la app.
+
 ### Agente de documentos: `POST /procesar`
 
 Cuando el usuario sube un documento, la versión web pide al servidor que lo lea y lo describa. Si el servidor no responde, la página se queda con un extracto calculado en el navegador.
@@ -419,7 +441,19 @@ Se recorre en la app para Mac. La versión web pasa los pasos 1 a 4, con la impr
 
 ## Siguiente etapa: director editorial y motor de rejilla
 
-Homero quiere llevar a la demo lo que alcance de esta etapa. Hecho hasta ahora, en la versión web: el selector de formato (Carta, Oficio y Presentación 16:9), que fija la medida de la hoja en pantalla y la del PDF. El resto de esta sección sigue pendiente: `LayoutPlan`, validador, motor único y director editorial. Nadie toca `Sources/` ni `servidor/` por este motivo sin avisar al integrador.
+Homero decidió llevar a la demo lo que alcance de esta etapa. El corte es a las 22:30 UTC (16:30 en México); de ahí a las 23:00 UTC se graba el video.
+
+Hecho, con pruebas:
+
+- **`LayoutPlan` v1 y su validador**, en `DraftyCore`, en el servidor y en la versión web, con el mismo contrato.
+- **Director editorial:** la ruta `POST /plan`. El modelo señala una frase literal y el servidor la convierte en rango; si no es literal, rechaza el plan.
+- **Revisión y aplicación en la versión web:** el plan se muestra antes de aplicarse. Fija estilo, formato, posición de la cronología y cita destacada, que se dibuja con el texto del borrador y se retira sola si el párrafo cambia.
+- **Texto propuesto aparte:** el título del cuadro que propone el agente solo entra si el usuario marca su casilla.
+- **Cifras tomadas de las fuentes:** cada una se dibuja con su frase literal y un enlace a su documento.
+- **Formatos:** Carta, Oficio (216 × 340 mm) y Presentación 16:9, para la hoja y para el PDF.
+- **Cuadro con línea de tiempo en SVG**, índice automático, cifras destacadas y espacio para imágenes.
+
+Pendiente de esta etapa: el motor único con paginación real y reflujo por formato, los demás arquetipos, el campo `stats` en `DraftyCore`, la vía MCP y todo ello en la app para Mac.
 
 ### Meta
 
@@ -483,14 +517,14 @@ El revisor por visión, un segundo pase del modelo sobre las páginas ya dibujad
 | Punto | Estado |
 | --- | --- |
 | Plataforma | Dos versiones: app nativa para Mac en SwiftUI, que es la principal, y versión web en `index.html`. |
-| Núcleo `DraftyCore` | Hecho. 16 pruebas pasan con Swift 6.0 en Linux. |
+| Núcleo `DraftyCore` | Hecho, con `LayoutPlan` v1 y su validador. 19 pruebas pasan con Swift 6.0 en Linux. |
 | App SwiftUI | El esqueleto compila y abre la ventana en la Mac de Homero. |
-| Versión web | Completa: documentos enteros que se procesan al subirlos y se citan desde un lector, algo de Markdown, cifras destacadas, espacio para imágenes, índice automático y ocho estilos (el de la casa, cinco de rejilla, uno de lectura accesible y uno definido por el usuario), con interfaz Carbon. Pasa `pruebas/web-demo.js` (122 comprobaciones). Falta probar el servidor con una credencial real. |
+| Versión web | Completa: documentos enteros que se procesan al subirlos y se citan desde un lector, algo de Markdown, cifras destacadas, espacio para imágenes, índice automático y ocho estilos (el de la casa, cinco de rejilla, uno de lectura accesible y uno definido por el usuario), con interfaz Carbon. Pasa `pruebas/web-demo.js` (136 comprobaciones). Incluye el director editorial, los tres formatos y la línea de tiempo. Falta probar el servidor con una credencial real. |
 | Repositorio remoto | https://github.com/Homerototis/drafty |
 | Minuto 0 | 11 de diciembre, 18:46 UTC. El minuto 115 cae a las 20:41 UTC y el 180 a las 21:46 UTC. |
 | Editor | Entregado por Codex e integrado en `main` (`84597a6`). Compila en macOS junto con la presentación, según el informe de Gemini. Falta el recorrido manual de citar con el cursor. |
 | Presentación | Entregada por Muse e integrada en `main` (`6559647`). Gemini la compiló y abrió en macOS. El justificado completo no funciona en SwiftUI y queda fuera de la demo. |
-| Endpoint de IA | `POST /sugerir` y `POST /procesar`, entregados por Gemini e integrados en `main`. Probados con la página contra un modelo simulado. Falta probarlos con una credencial real. |
+| Endpoint de IA | `POST /sugerir`, `POST /procesar` y `POST /plan`. Probados con la página contra un modelo simulado. Falta probarlos con una credencial real. |
 | Memoria | Sin medir. Objetivo provisional: menos de 100 MB. |
 | Licencia | MIT. |
 | Demo integrada | Pendiente de implementar y ensayar. |
@@ -509,7 +543,7 @@ El integrador copia aquí cada entrega recibida.
 | `fbfde4f` | Gemini | `servidor/sugerir.js`: `POST /sugerir` sobre la API de Anthropic, con validación, CORS y corte a los 9 segundos. | Definir la credencial, `node servidor/sugerir.js` y pulsar «Sugerir presentación». | Ninguno. Solo probado contra un servidor simulado y sin credencial. |
 | `993f590` | Codex | Diseño de la versión web: interfaz con los tokens de Carbon en tema claro y oscuro, cinco estilos de documento con su rejilla, hoja carta e impresión. | `node pruebas/web-demo.js` (98 comprobaciones), o abrir `index.html`, cambiar de estilo y marcar «Rejilla». | Ninguno. Solo cambió el bloque `ESTILOS`. |
 | `d9a9108` | Gemini | Ruta `POST /procesar` en `servidor/sugerir.js`: resumen y fecha del documento, con la misma credencial, modelo, corte y cabeceras que `/sugerir`. | Arrancar el servidor con la credencial y añadir un documento en la versión web: la tarjeta pasa a decir «Resumen del agente». | Ninguno. Probado de punta a punta con la página contra un modelo simulado; falta una credencial real. |
-| «Versión web: estilo de lectura accesible y menú Mi estilo» | Claude | Sexto estilo, de lectura accesible, y un menú para definir un estilo propio. | `node pruebas/web-demo.js` (112 comprobaciones). | Ninguno. |
+| «Versión web: estilo de lectura accesible y menú Mi estilo» | Claude | Sexto estilo, de lectura accesible, y un menú para definir un estilo propio. | `node pruebas/web-demo.js` (136 comprobaciones). | Ninguno. |
 
 ## Cambios de contrato
 

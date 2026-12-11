@@ -30,6 +30,13 @@ const server = http.createServer((req, res) => {
       return res.end(JSON.stringify({ summary: 'Resumen de prueba del agente.', date: '14 de septiembre de 2026' }));
     }
     lastRequest = JSON.parse(body);
+    if (mode === 'plan' || mode === 'plan-malo') {
+      const text = lastRequest.paragraphs[0];
+      const quote = mode === 'plan' ? 'Club Deportivo Ejemplo, A.C., equipo de la segunda división' : 'una frase que no está en el párrafo';
+      const start = Math.max(text.indexOf(quote), 0);
+      res.writeHead(200, { ...cors, 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ version: 1, style: 'casa', format: 'oficio', chronologyAfterParagraph: 0, pullQuote: { paragraph: 0, start, end: mode === 'plan' ? start + quote.length : text.length + 50, accentStart: start, accentEnd: start + 22 }, stats: lastRequest.documents.length ? [{ document: lastRequest.documents[0].id, start: lastRequest.documents[0].text.indexOf('14 de septiembre'), end: lastRequest.documents[0].text.indexOf('14 de septiembre') + 16, contextStart: 0, contextEnd: lastRequest.documents[0].text.length }, { document: lastRequest.documents[0].id, start: 5, end: 9000, contextStart: 0, contextEnd: 9000 }, { document: 'no-existe', start: 0, end: 2, contextStart: 0, contextEnd: 4 }] : [], exhibitTitle: 'El requerimiento llegó dos meses después del aviso' }));
+    }
     if (mode === '502') { res.writeHead(502, cors); return res.end('{}'); }
     if (mode === 'slow') { return; }
     const payload = mode === 'valid' ? { style: 'clasico', chronologyAfterParagraph: 1 }
@@ -291,6 +298,7 @@ const server = http.createServer((req, res) => {
   await cna.click('#pres-chrono-toggle');
   ok('caso: la cronología sale de los documentos, en orden de fecha', (await cna.$$eval('#pres-chronology tbody tr', r => r.map(x => x.cells[0].textContent + '|' + x.cells[1].textContent))).join(' / ') === '14 de septiembre de 2026|Aviso de inicio / 17 de noviembre de 2026|Requerimiento de información');
   await cna.click('#pres-chronology tbody tr:last-child button');
+  ok('cuadro: línea de tiempo con un punto por hecho, colocado según su fecha', await cna.evaluate(() => { const svg = document.querySelector('#pres-chronology svg.linea-tiempo'); const c = [...svg.querySelectorAll('circle')]; return c.length === 2 && Number(c[0].getAttribute('cx')) < Number(c[1].getAttribute('cx')) && svg.getAttribute('aria-label').includes('14 de septiembre de 2026, Aviso de inicio') && [...svg.querySelectorAll('.lt-fecha')].map(t => t.textContent).join('|') === '14 de septiembre de 2026|17 de noviembre de 2026'; }));
   ok('caso: la fila de la cronología lleva al documento', await cna.evaluate(() => document.activeElement.id === 'doc-requerimiento-de-inf-1'));
   ok('caso: la hoja contiene todo su contenido', await cna.evaluate(() => { const sheet = document.getElementById('pres-document').getBoundingClientRect(); const last = document.querySelector('#pres-document ol.notes').getBoundingClientRect(); return last.bottom <= sheet.bottom; }));
   await cna.screenshot({ path: path.join(OUT, 'web-caso.png') });
@@ -335,6 +343,39 @@ const server = http.createServer((req, res) => {
   await (await casa.$('#pres-document')).screenshot({ path: path.join(OUT, 'web-casa.png') });
   await casa.close();
 
+  // 6f. Director editorial: plan con rangos, revisión y texto propuesto aparte
+  const dir = await browser.newPage({ viewport: { width: 1500, height: 1000 } });
+  dir.on('pageerror', e => errors.push(String(e)));
+  await dir.goto(BASE + '?estilo=clasico');
+  await dir.evaluate(() => window.drafty.addDocument({ title: 'Aviso de inicio', text: 'AVISO publicado el 14 de septiembre de 2026.', origin: 'web', url: 'https://example.org' }));
+  const before = await dir.$eval('#draft', e => e.value);
+  mode = 'plan';
+  await dir.click('#pres-suggest');
+  await dir.waitForSelector('#pres-proposal:not([hidden])');
+  ok('plan: se muestra para revisión, con la cita leída del borrador', await dir.evaluate(() => { const q = document.getElementById('pres-plan-quote').textContent; return !document.getElementById('pres-plan-extra').hidden && q.includes('Formato Oficio') && q.includes('«Club Deportivo Ejemplo, A.C., equipo de la segunda división»') && !document.querySelector('.is-pullquote') && document.getElementById('pres-document').classList.contains('style-clasico'); }));
+  ok('plan: el título propuesto viene sin marcar', await dir.evaluate(() => !document.getElementById('pres-plan-title-label').hidden && !document.getElementById('pres-plan-title-accept').checked && document.getElementById('pres-plan-title-text').textContent.includes('texto nuevo')));
+  await dir.click('#pres-proposal-apply');
+  ok('plan: aplica estilo, formato, cronología y cita destacada', await dir.evaluate(() => { const d = document.getElementById('pres-document'); const q = document.querySelector('.is-pullquote'); return d.classList.contains('style-casa') && d.classList.contains('format-oficio') && document.getElementById('pres-format').value === 'oficio' && !!document.getElementById('pres-chronology') && !!q && q.textContent === 'Club Deportivo Ejemplo, A.C., equipo de la segunda división' && q.querySelector('.acento').textContent === 'Club Deportivo Ejemplo'; }));
+  ok('plan: cifra tomada de la fuente, con su frase y su documento; las inválidas se descartan', await dir.evaluate(() => { const c = document.querySelectorAll('.is-agent-stats .cifra'); return c.length === 1 && c[0].querySelector('.cifra-numero').textContent === '14 de septiembre' && c[0].querySelector('.cifra-texto').textContent === '«AVISO publicado el 14 de septiembre de 2026.»' && c[0].querySelector('button').textContent === 'Aviso de inicio'; }));
+  await dir.click('.is-agent-stats .cifra button');
+  ok('plan: la cifra lleva a su documento', await dir.evaluate(() => document.activeElement.id === 'doc-aviso-de-inicio-1'));
+  ok('plan: sin aceptar el título, el cuadro conserva el suyo', await dir.$eval('#pres-chronology .cuadro-title', e => e.textContent) === 'Cronología de hechos');
+  ok('plan: el borrador no cambia', (await dir.$eval('#draft', e => e.value)) === before);
+  await dir.click('#pres-suggest');
+  await dir.waitForSelector('#pres-proposal:not([hidden])');
+  await dir.check('#pres-plan-title-accept');
+  await dir.click('#pres-proposal-apply');
+  ok('plan: el título propuesto entra solo si se acepta', await dir.$eval('#pres-chronology .cuadro-title', e => e.textContent) === 'El requerimiento llegó dos meses después del aviso');
+  await dir.$eval('#draft', e => { e.focus(); e.setSelectionRange(10, 10); });
+  await dir.keyboard.type('X');
+  ok('plan: si el párrafo cambia, la cita destacada se retira', await dir.evaluate(() => !document.querySelector('.is-pullquote')));
+  mode = 'plan-malo';
+  await dir.click('#pres-suggest');
+  await dir.waitForFunction(() => !document.getElementById('pres-suggest').disabled);
+  ok('plan: un rango fuera del párrafo se rechaza entero', (await dir.$eval('#pres-status', e => e.textContent)).includes('respuesta no válida') && await dir.$eval('#pres-proposal', e => e.hidden));
+  await dir.close();
+  mode = 'valid';
+
   // 7. Borrador vacío
   await page.$eval('#draft', e => { e.focus(); e.select(); });
   await page.keyboard.press('Backspace');
@@ -348,7 +389,7 @@ const server = http.createServer((req, res) => {
   mode = 'valid';
   await page.click('#pres-suggest');
   await page.waitForSelector('#pres-proposal:not([hidden])');
-  ok('8: petición con las claves del contrato', JSON.stringify(Object.keys(lastRequest)) === '["text","sourceIds","styles","paragraphCount"]' && lastRequest.paragraphCount === 3 && lastRequest.text === start && JSON.stringify(lastRequest.styles) === '["casa","editorial","maximalista","clasico","arial","rejilla2026","accesible"]', lastRequest);
+  ok('8: petición con las claves del contrato', JSON.stringify(Object.keys(lastRequest)) === '["text","sourceIds","styles","paragraphCount","paragraphs","formats","documents"]' && lastRequest.paragraphs.length === 3 && lastRequest.paragraphCount === 3 && lastRequest.text === start && JSON.stringify(lastRequest.styles) === '["casa","editorial","maximalista","clasico","arial","rejilla2026","accesible"]', lastRequest);
   ok('8: muestra la propuesta sin aplicarla', (await page.$eval('#pres-proposal-text', e => e.textContent)) === 'Propuesta: estilo Clásico, con la cronología después del párrafo 2.' && await page.$('#pres-chronology') === null && await page.$eval('#pres-document', e => e.classList.contains('style-editorial')));
   await page.screenshot({ path: path.join(OUT, 'web-proposal.png') });
   await page.click('#pres-proposal-apply');

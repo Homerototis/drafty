@@ -27,10 +27,10 @@ function engine(...args) {
   return run(executable, args, { timeout: 20000, maxBuffer: maxBytes });
 }
 
-async function validate(projectFile, directory, plan) {
+async function validate(projectFile, directory, plan, operation = 'validar') {
   const file = path.join(directory, 'plan.json');
   await fs.writeFile(file, JSON.stringify(plan));
-  return JSON.parse((await engine('validar', projectFile, file)).stdout);
+  return JSON.parse((await engine(operation, projectFile, file)).stdout);
 }
 
 async function planFromModel(projectFile, directory, project, format, model) {
@@ -112,8 +112,8 @@ function createEditorialServer(model = llamarModelo) {
       await withProject(input.project, async (projectFile, directory) => {
         if (req.url === '/validar-plan') {
           if (input.plan?.format !== input.format) throw new Error('Formato distinto.');
-          await validate(projectFile, directory, input.plan);
-          send(200, { plan: input.plan, propuestas: [], respaldo: false });
+          const plan = await validate(projectFile, directory, input.plan, 'normalizar');
+          send(200, { plan, propuestas: [], respaldo: false });
           return;
         }
         if (req.url === '/proponer-plan') {

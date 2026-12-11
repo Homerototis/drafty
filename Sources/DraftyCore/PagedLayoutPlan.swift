@@ -33,7 +33,7 @@ public struct EditorialPage: Codable, Sendable {
     public let figures: [EditorialFigure]?
 }
 
-public struct LayoutPlan: Codable, Sendable {
+public struct PagedLayoutPlan: Codable, Sendable {
     public let version: Int
     public let format: EditorialFormat
     public let pages: [EditorialPage]
@@ -53,6 +53,51 @@ public struct LayoutPlan: Codable, Sendable {
             pages.append(EditorialPage(kind: .sources, paragraphs: nil, quote: nil, figures: nil))
         }
         return Self(version: 1, format: format, pages: pages)
+    }
+
+    /// Convierte el plan del director web al plan que pagina el motor.
+    public static func from(_ plan: LayoutPlan, project: DraftProject) throws -> Self {
+        let styles = ["casa", "editorial", "maximalista", "clasico", "arial", "rejilla2026", "accesible", "personalizado"]
+        let text = project.draft.paragraphs
+        if let quote = plan.pullQuote {
+            guard text.indices.contains(quote.paragraph),
+                  EditorialRange(start: quote.start, end: quote.end).text(in: text[quote.paragraph]) != nil else {
+                throw Invalid.reference
+            }
+        }
+        guard plan.isValid(for: project.draft, styles: styles),
+              let format = EditorialFormat(rawValue: plan.format) else { throw Invalid.reference }
+        let paragraphs = Array(text.indices)
+        let quote = plan.pullQuote.map { q in
+            let accent: EditorialRange?
+            if let start = q.accentStart, let end = q.accentEnd {
+                accent = EditorialRange(start: start - q.start, end: end - q.start)
+            } else {
+                accent = nil
+            }
+            return EditorialQuote(paragraph: q.paragraph, range: EditorialRange(start: q.start, end: q.end), accent: accent)
+        }
+        func narrative(_ indexes: [Int]) -> EditorialPage {
+            let placed = quote.flatMap { indexes.contains($0.paragraph) ? $0 : nil }
+            return EditorialPage(kind: .narrative, paragraphs: indexes, quote: placed, figures: nil)
+        }
+        var pages = [EditorialPage(kind: .cover, paragraphs: nil, quote: nil, figures: nil)]
+        if project.documents.contains(where: { $0.date != nil && $0.fact != nil }) {
+            let split = plan.chronologyAfterParagraph + 1
+            pages.append(narrative(Array(paragraphs.prefix(split))))
+            pages.append(EditorialPage(kind: .timeline, paragraphs: nil, quote: nil, figures: nil))
+            if split < paragraphs.count {
+                pages.append(narrative(Array(paragraphs.dropFirst(split))))
+            }
+        } else {
+            pages.append(narrative(paragraphs))
+        }
+        if !project.draft.sources.isEmpty {
+            pages.append(EditorialPage(kind: .sources, paragraphs: nil, quote: nil, figures: nil))
+        }
+        let converted = Self(version: 1, format: format, pages: pages)
+        _ = try converted.resolve(for: project)
+        return converted
     }
 
     public func resolve(for project: DraftProject) throws -> EditorialComposition {

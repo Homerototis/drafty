@@ -6,7 +6,7 @@ private enum CLIError: Error, CustomStringConvertible {
     var description: String {
         switch self {
         case .usage:
-            return "Uso: DraftyEditorial plan PROYECTO FORMATO | validar PROYECTO PLAN | pdf PROYECTO PLAN DESTINO"
+            return "Uso: DraftyEditorial plan PROYECTO FORMATO | validar PROYECTO PLAN | normalizar PROYECTO PLAN | pdf PROYECTO PLAN DESTINO"
         case .missingTemplate: return "Falta la plantilla tipográfica."
         case .typst(let code): return "Typst terminó con estado \(code)."
         }
@@ -23,8 +23,14 @@ private func project(at path: String) throws -> DraftProject {
     try DraftProject.load(from: Data(contentsOf: URL(fileURLWithPath: path)))
 }
 
-private func plan(at path: String) throws -> LayoutPlan {
-    try JSONDecoder().decode(LayoutPlan.self, from: Data(contentsOf: URL(fileURLWithPath: path)))
+private func plan(at path: String, for project: DraftProject) throws -> PagedLayoutPlan {
+    let data = try Data(contentsOf: URL(fileURLWithPath: path))
+    let decoder = JSONDecoder()
+    let object = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+    if object?["pages"] != nil {
+        return try decoder.decode(PagedLayoutPlan.self, from: data)
+    }
+    return try PagedLayoutPlan.from(decoder.decode(LayoutPlan.self, from: data), project: project)
 }
 
 private func render(_ composition: EditorialComposition, to output: URL) throws {
@@ -53,18 +59,23 @@ private func main(_ arguments: [String]) throws {
     case "plan" where arguments.count == 3:
         guard let format = EditorialFormat(rawValue: arguments[2]) else { throw CLIError.usage }
         let workingProject = try project(at: arguments[1])
-        try FileHandle.standardOutput.write(contentsOf: json(LayoutPlan.standard(for: workingProject, format: format)))
+        try FileHandle.standardOutput.write(contentsOf: json(PagedLayoutPlan.standard(for: workingProject, format: format)))
     case "validar" where arguments.count == 3:
         let workingProject = try project(at: arguments[1])
-        try FileHandle.standardOutput.write(contentsOf: json(plan(at: arguments[2]).resolve(for: workingProject)))
+        try FileHandle.standardOutput.write(contentsOf: json(plan(at: arguments[2], for: workingProject).resolve(for: workingProject)))
+    case "normalizar" where arguments.count == 3:
+        let workingProject = try project(at: arguments[1])
+        let layout = try plan(at: arguments[2], for: workingProject)
+        _ = try layout.resolve(for: workingProject)
+        try FileHandle.standardOutput.write(contentsOf: json(layout))
     case "pdf" where arguments.count == 4:
         let workingProject = try project(at: arguments[1])
         let layout: EditorialComposition
         do {
-            layout = try plan(at: arguments[2]).resolve(for: workingProject)
+            layout = try plan(at: arguments[2], for: workingProject).resolve(for: workingProject)
         } catch {
-            let requested = try? plan(at: arguments[2])
-            let fallback = LayoutPlan.standard(for: workingProject, format: requested?.format ?? .carta)
+            let requested = try? plan(at: arguments[2], for: workingProject)
+            let fallback = PagedLayoutPlan.standard(for: workingProject, format: requested?.format ?? .carta)
             let warning = "Plan rechazado. Se aplica el plan predeterminado.\n"
             FileHandle.standardError.write(Data(warning.utf8))
             layout = try fallback.resolve(for: workingProject)

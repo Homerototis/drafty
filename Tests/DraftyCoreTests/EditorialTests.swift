@@ -19,7 +19,7 @@ final class EditorialTests: XCTestCase {
 
     func testLayoutResolvesQuoteFigureAndNotesFromTheProject() throws {
         let value = try DraftProject.load(from: fixture("proyecto-editorial.json"))
-        let plan = try JSONDecoder().decode(LayoutPlan.self, from: fixture("plan-editorial.json"))
+        let plan = try JSONDecoder().decode(PagedLayoutPlan.self, from: fixture("plan-editorial.json"))
         let composition = try plan.resolve(for: value)
         XCTAssertEqual(composition.pages.map(\.kind), [.cover, .narrative, .timeline, .sources])
         XCTAssertEqual(composition.pages[1].quote?.accent, "entrega")
@@ -37,15 +37,24 @@ final class EditorialTests: XCTestCase {
             original.replacingOccurrences(of: "\"start\":14,\"end\":16", with: "\"start\":0,\"end\":2"),
             original.replacingOccurrences(of: "\"version\": 1", with: "\"version\": 2")
         ] {
-            let plan = try JSONDecoder().decode(LayoutPlan.self, from: Data(corrupted.utf8))
+            let plan = try JSONDecoder().decode(PagedLayoutPlan.self, from: Data(corrupted.utf8))
             XCTAssertThrowsError(try plan.resolve(for: value))
         }
+    }
+
+    func testExistingWebPlanAdaptsToPagination() throws {
+        let project = try DraftProject.load(from: fixture("proyecto-editorial.json"))
+        let plan = LayoutPlan(style: "casa", format: "carta", chronologyAfterParagraph: 1,
+                              pullQuote: .init(paragraph: 1, start: 0, end: 20, accentStart: 10, accentEnd: 17))
+        let composition = try PagedLayoutPlan.from(plan, project: project).resolve(for: project)
+        XCTAssertEqual(composition.pages.map(\.kind), [.cover, .narrative, .timeline, .narrative, .sources])
+        XCTAssertEqual(composition.pages[1].quote?.accent, "entrega")
     }
 
     func testDefaultFormatsRetainEveryParagraph() throws {
         let value = try DraftProject.load(from: fixture("proyecto-editorial.json"))
         for format in [EditorialFormat.carta, .oficio, .presentacion] {
-            let plan = LayoutPlan.standard(for: value, format: format)
+            let plan = PagedLayoutPlan.standard(for: value, format: format)
             let composition = try plan.resolve(for: value)
             XCTAssertEqual(composition.pages.flatMap(\.blocks).count, value.draft.paragraphs.count)
             XCTAssertEqual(composition.width, format.width)

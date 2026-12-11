@@ -39,13 +39,34 @@ También se puede abrir `Package.swift` con Xcode y ejecutar el esquema `Drafty`
 
 ## Estado
 
-- **Versión web:** permite recorrer la demo completa: citar en el cursor, volver al fragmento desde la nota, insertar la cronología, cambiar de estilo e imprimir a PDF. Tiene ocho estilos de documento: el de la casa, con portada, índice automático, cifras destacadas y espacio para imágenes; cinco construidos sobre una rejilla; uno de lectura accesible; y uno que el usuario define desde un menú. El estilo editorial lleva glosas al margen, cajas de texto y cuadros. Se pueden añadir fuentes en vivo desde internet, desde la computadora (Word o texto) o desde Google Drive, cada una con su origen y su enlace. Abre con el caso de un club ficticio que responde un requerimiento de información; `ejemplos/requerimiento-simulado.docx` es un requerimiento inventado, marcado como simulado, para probar la carga. «Sugerir presentación» necesita el servidor de IA en marcha; sin él, la página avisa y deja la cronología manual.
-- **App para Mac:** editor con cita en el cursor, vista de demanda con cinco estilos, glosas, cronología y exportación a PDF. Compila y abre en macOS. Todavía trabaja con las tres fuentes del caso de ejemplo.
+- **Versión web:** permite recorrer la demo completa.
+  - Se sube el documento entero, desde la computadora (Word o texto), desde internet o desde Google Drive. La página calcula sus páginas, encuentra su fecha y muestra un resumen.
+  - Se cita seleccionando el pasaje en un lector. Cada cita guarda el fragmento literal, el origen, el enlace y la fecha de consulta.
+  - Ocho estilos de documento: el de la casa, cinco construidos sobre una rejilla, uno de lectura accesible y uno que el usuario define desde un menú.
+  - Tres formatos de página: Carta, Oficio y Presentación 16:9.
+  - Índice automático, cita destacada, cifras grandes, espacio para imágenes y un cuadro de cronología con línea de tiempo.
+  - El borrador admite algo de Markdown.
+- **Inteligencia artificial:** un servidor local opcional conecta con un modelo. Lee cada documento y devuelve su resumen y su fecha. Como director editorial, propone un plan de maquetación que el usuario revisa antes de aplicar. Sin servidor, la página avisa y todo lo demás funciona.
+- **App para Mac:** editor con cita en el cursor, vista de demanda con cinco estilos, glosas, cronología y exportación a PDF. Compila y abre en macOS. Trabaja con las tres fuentes del caso de ejemplo y todavía no tiene las novedades de la versión web.
 
-La versión web tiene una prueba automática que recorre la demo en un navegador sin ventana. Necesita Node y Playwright:
+Dos pruebas automáticas acompañan al código: las del núcleo (`swift test`, 19 pruebas) y la que recorre la versión web en un navegador sin ventana (136 comprobaciones). Esta última necesita Node y Playwright:
 
 ```bash
 node pruebas/web-demo.js
+```
+
+Lo que no está probado: el servidor con una credencial real, y el recorrido manual completo en la app para Mac.
+
+### Servidor de IA
+
+Necesita Node 18 o superior y una credencial de la API de Anthropic en una variable de entorno. La clave nunca entra en la página ni en el repositorio.
+
+```bash
+export ANTHROPIC_API_KEY
+```
+
+```bash
+node servidor/sugerir.js
 ```
 
 ## Cómo está hecho
@@ -53,6 +74,7 @@ node pruebas/web-demo.js
 - **Nativo y ligero.** La app para Mac usa SwiftUI con los controles del sistema, sin vistas web ni librerías de terceros. El consumo de memoria es una meta del producto y se mide en cada versión estable.
 - **El contrato es código.** `DraftyCore` solo usa Foundation y define el modelo, el token de cita y la numeración de notas. La interfaz de la app no repite esa lógica, y la versión web sigue las mismas reglas.
 - **El borrador no se toca.** Las citas viajan como tokens `[[id]]` dentro del texto. La maquetación, la cronología y el estilo se calculan aparte.
+- **El modelo decide y el código dibuja.** La IA no genera el documento: devuelve un plan de maquetación con decisiones y con rangos que apuntan al texto. Un validador rechaza cualquier plan que no cuadre con el borrador, y un motor determinista lo dibuja. Si el modelo propone texto nuevo, como el título de un cuadro, el usuario lo acepta de forma expresa.
 
 ## Cómo se construye
 

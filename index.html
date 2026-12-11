@@ -1725,6 +1725,38 @@
     .style-casa .cuadro-label, .style-casa .imagen-marco { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   }
 
+  /* Cifras que el agente toma de las fuentes: llevan su frase y su documento. */
+  .sheet .is-agent-stats .cifra-texto { font-style: normal; }
+  .sheet button.cifra-fuente { display: block; margin: 6px auto 0; font-size: 0.72em; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+  .sheet .is-agent-stats .cifra { text-align: left; }
+  .style-casa .is-agent-stats .cifra { text-align: center; }
+  .sheet .is-agent-stats button.cifra-fuente { margin-left: 0; }
+  .style-casa .is-agent-stats button.cifra-fuente { margin-left: auto; }
+
+  /* Línea de tiempo del cuadro de cronología. */
+  .sheet .linea-tiempo { display: block; width: 100%; height: auto; margin: 4px 0 12px; overflow: visible; }
+  .sheet .lt-eje { stroke: currentColor; stroke-width: 2; }
+  .sheet .lt-marca { stroke: currentColor; stroke-width: 1; stroke-dasharray: 2 3; }
+  .sheet .lt-punto { fill: #2b6cf6; stroke: #fff; stroke-width: 3; }
+  .sheet .lt-punto-1 { fill: #0fd6c8; }
+  .sheet .lt-punto-2 { fill: #d957d6; }
+  .sheet .lt-punto-3 { fill: #1b33b5; }
+  .sheet .lt-fecha { fill: currentColor; font: 700 15px/1 Georgia, "Times New Roman", serif; }
+  .sheet .lt-hecho { fill: currentColor; font: 400 12px/1 system-ui, -apple-system, "Segoe UI", sans-serif; opacity: 0.8; }
+  .style-accesible .lt-fecha { font: 700 15px/1 Verdana, Arial, sans-serif; }
+  .style-accesible .lt-hecho { font-size: 13px; opacity: 1; }
+
+  /* Plan del director editorial: vista de revisión y cita destacada. */
+  .plan-extra { flex: 1 1 100%; font-size: 0.88rem; }
+  .plan-extra p { margin: 0 0 6px; }
+  .plan-extra label { display: flex; gap: 8px; align-items: flex-start; }
+  .sheet .is-pullquote .caja p.para { font-size: 1.5em; line-height: 1.25; font-weight: 700; }
+  .sheet .acento { color: #0a8fe0; }
+  .style-casa .is-pullquote .caja p.para { font-size: 2.5em; line-height: 1.08; }
+  .style-casa .is-pullquote .caja p.para::first-line { color: inherit; }
+  .style-accesible .is-pullquote .caja p.para { font-size: 1.2em; }
+  .style-accesible .acento { color: inherit; text-decoration: underline; text-decoration-thickness: 3px; }
+
   /* Formatos de página. Van después de los estilos para mandar sobre su medida. */
   .sheet.format-carta { width: min(100%, 816px); min-height: 1056px; }
   .sheet.format-oficio { width: min(100%, 816px); min-height: 1285px; }
@@ -1987,6 +2019,10 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
   </details>
   <div id="pres-proposal" class="pres-proposal" hidden>
     <p id="pres-proposal-text"></p>
+    <div id="pres-plan-extra" class="plan-extra" hidden>
+      <p id="pres-plan-quote"></p>
+      <label id="pres-plan-title-label" hidden><input type="checkbox" id="pres-plan-title-accept"> <span id="pres-plan-title-text"></span></label>
+    </div>
     <button type="button" id="pres-proposal-apply" class="primary">Aplicar</button>
     <button type="button" id="pres-proposal-dismiss">Descartar</button>
   </div>
@@ -2010,7 +2046,6 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     computadora: 'Mi computadora',
     drive: 'Google Drive'
   };
-  var MAX_EXCERPT = 2500;
   var PROCESS_ENDPOINT = 'http://localhost:8787/procesar';
   var PROCESS_TIMEOUT_MS = 10000;
   var PAGE_CHARS = 3000;
@@ -2752,6 +2787,12 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     addDocument: addDocument,
     openReader: openReader,
     citeSelection: citeSelection,
+    // Texto de los documentos, para el director editorial y para validar su plan.
+    getDocumentTexts: function () {
+      return documents.map(function (doc) {
+        return { id: doc.id, title: doc.title, text: doc.text.replace(/\f/g, '\n').slice(0, 6000) };
+      });
+    },
     getDocuments: function () {
       return documents.map(function (doc) {
         return { id: doc.id, title: doc.title, origin: doc.origin, url: doc.url, pages: doc.pages.length, date: doc.date, summary: doc.summary, summarySource: doc.summarySource };
@@ -2769,6 +2810,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
   'use strict';
 
   var ENDPOINT = 'http://localhost:8787/sugerir';
+  var PLAN_ENDPOINT = 'http://localhost:8787/plan';
   var TIMEOUT_MS = 10000;
   var GLOSA_CHARS = 120;
   var STYLES = [
@@ -2843,7 +2885,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
   var pageRule = document.createElement('style');
   pageRule.id = 'pres-page-size';
   document.head.appendChild(pageRule);
-  var state = { style: initialStyle, chronologyAfter: null, proposal: null, title: currentCase.title, grid: false, custom: null, format: 'carta' };
+  var state = { style: initialStyle, chronologyAfter: null, proposal: null, title: currentCase.title, grid: false, custom: null, format: 'carta', pullQuote: null, exhibitTitle: '', agentStats: [] };
 
   var doc = document.getElementById('pres-document');
   var styleSelect = document.getElementById('pres-style');
@@ -2989,13 +3031,51 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     return facts;
   }
 
+  // Línea de tiempo en SVG: cada hecho, un punto colocado según su fecha.
+  function timeline(facts) {
+    var NS = 'http://www.w3.org/2000/svg';
+    function node(name, attrs, text) {
+      var n = document.createElementNS(NS, name);
+      Object.keys(attrs).forEach(function (key) { n.setAttribute(key, attrs[key]); });
+      if (text !== undefined) { n.textContent = text; }
+      return n;
+    }
+    function dayNumber(text) {
+      var match = /(\d{1,2}) de ([a-záéíóú]+)(?: de (\d{4}))?/i.exec(text || '');
+      if (!match || !MONTH_NUMBERS[match[2].toLowerCase()]) { return null; }
+      return Date.UTC(Number(match[3]) || 2000, MONTH_NUMBERS[match[2].toLowerCase()] - 1, Number(match[1])) / 86400000;
+    }
+    var width = 800;
+    var left = 70;
+    var right = width - 70;
+    var days = facts.map(function (fact) { return dayNumber(fact.date); });
+    var byDate = facts.length > 1 && days.every(function (d) { return d !== null; }) && days[days.length - 1] > days[0];
+    var svg = node('svg', { viewBox: '0 0 ' + width + ' 150', 'class': 'linea-tiempo', role: 'img' });
+    svg.setAttribute('aria-label', 'Línea de tiempo: ' + facts.map(function (fact) { return fact.date + ', ' + fact.fact; }).join('; '));
+    svg.appendChild(node('line', { x1: left, y1: 70, x2: right, y2: 70, 'class': 'lt-eje' }));
+    facts.forEach(function (fact, index) {
+      var ratio = facts.length === 1 ? 0.5 : (byDate ? (days[index] - days[0]) / (days[days.length - 1] - days[0]) : index / (facts.length - 1));
+      var x = left + ratio * (right - left);
+      var anchor = ratio < 0.2 ? 'start' : (ratio > 0.8 ? 'end' : 'middle');
+      var labelX = anchor === 'start' ? x - 10 : (anchor === 'end' ? x + 10 : x);
+      var up = index % 2 === 0;
+      svg.appendChild(node('line', { x1: x, y1: up ? 44 : 70, x2: x, y2: up ? 70 : 96, 'class': 'lt-marca' }));
+      svg.appendChild(node('circle', { cx: x, cy: 70, r: 9, 'class': 'lt-punto lt-punto-' + (index % 4) }));
+      svg.appendChild(node('text', { x: labelX, y: up ? 22 : 118, 'text-anchor': anchor, 'class': 'lt-fecha' }, fact.date));
+      var label = fact.fact.length > 44 ? fact.fact.slice(0, 43).replace(/\s+\S*$/, '') + '…' : fact.fact;
+      svg.appendChild(node('text', { x: labelX, y: up ? 38 : 134, 'text-anchor': anchor, 'class': 'lt-hecho' }, label));
+    });
+    return svg;
+  }
+
   function chronologyFigure(sources) {
     var figure = el('figure', 'cuadro');
     figure.id = 'pres-chronology';
     var caption = el('figcaption');
     caption.appendChild(el('span', 'cuadro-label', 'Cuadro 1'));
-    caption.appendChild(el('span', 'cuadro-title', 'Cronología de hechos'));
+    caption.appendChild(el('span', 'cuadro-title', state.exhibitTitle || 'Cronología de hechos'));
     figure.appendChild(caption);
+    figure.appendChild(timeline(chronologyFacts(sources)));
     var table = el('table', 'chronology');
     var head = table.createTHead().insertRow();
     ['Fecha', 'Hecho', 'Fuente'].forEach(function (title) {
@@ -3124,6 +3204,92 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     return row;
   }
 
+  // Valida un plan del director editorial contra el borrador. El plan solo
+  // trae rangos: el texto de la cita se lee siempre del borrador.
+  function validatePlan(plan, request) {
+    if (!plan || plan.version !== 1) { return false; }
+    if (request.styles.indexOf(plan.style) === -1 || !Object.prototype.hasOwnProperty.call(FORMATS, plan.format)) { return false; }
+    if (!Number.isInteger(plan.chronologyAfterParagraph) || plan.chronologyAfterParagraph < 0 || plan.chronologyAfterParagraph >= request.paragraphs.length) { return false; }
+    if (typeof plan.exhibitTitle !== 'string' || plan.exhibitTitle.length > 110) { return false; }
+    var q = plan.pullQuote;
+    if (q === null) { return true; }
+    if (!q || !Number.isInteger(q.paragraph) || q.paragraph < 0 || q.paragraph >= request.paragraphs.length) { return false; }
+    var text = request.paragraphs[q.paragraph];
+    if (!Number.isInteger(q.start) || !Number.isInteger(q.end) || q.start < 0 || q.end > text.length || q.end - q.start < 20) { return false; }
+    var slice = text.slice(q.start, q.end);
+    if (slice.indexOf('[[') !== -1 || slice.indexOf(']]') !== -1) { return false; }
+    if (q.accentStart !== null && q.accentStart !== undefined) {
+      if (!Number.isInteger(q.accentStart) || !Number.isInteger(q.accentEnd) || q.accentStart < q.start || q.accentEnd > q.end || q.accentEnd <= q.accentStart) { return false; }
+    }
+    return true;
+  }
+
+  // Cifras que el agente tomó de los documentos. Solo sobreviven las que
+  // apuntan a un rango real: la cifra y su frase se leen del documento.
+  function readStats(plan, documents) {
+    if (!Array.isArray(plan.stats)) { return []; }
+    return plan.stats.map(function (item) {
+      var doc = documents.filter(function (d) { return d.id === (item && item.document); })[0];
+      var ok = doc && [item.start, item.end, item.contextStart, item.contextEnd].every(Number.isInteger) &&
+        item.contextStart >= 0 && item.contextEnd <= doc.text.length &&
+        item.start >= item.contextStart && item.end <= item.contextEnd &&
+        item.end > item.start && item.end - item.start <= 24 && item.contextEnd - item.contextStart <= 180;
+      if (!ok) { return null; }
+      return {
+        docId: doc.id, title: doc.title, start: item.start, end: item.end,
+        contextStart: item.contextStart, contextEnd: item.contextEnd,
+        figure: doc.text.slice(item.start, item.end),
+        context: doc.text.slice(item.contextStart, item.contextEnd)
+      };
+    }).filter(Boolean).slice(0, 3);
+  }
+
+  function agentStatsRow() {
+    var texts = window.drafty.getDocumentTexts();
+    // Si el documento ya no está o cambió, la cifra se retira.
+    state.agentStats = state.agentStats.filter(function (stat) {
+      var doc = texts.filter(function (d) { return d.id === stat.docId; })[0];
+      return doc && doc.text.slice(stat.contextStart, stat.contextEnd) === stat.context;
+    });
+    if (!state.agentStats.length) { return null; }
+    var row = el('div', 'row is-wide is-agent-stats');
+    var stats = el('div', 'cifras');
+    state.agentStats.forEach(function (stat) {
+      var item = el('div', 'cifra');
+      item.appendChild(el('span', 'cifra-numero', stat.figure));
+      item.appendChild(el('span', 'cifra-texto', '«' + stat.context + '»'));
+      var source = sourceButton({ id: stat.docId }, 'source-link cifra-fuente', stat.title);
+      item.appendChild(source);
+      stats.appendChild(item);
+    });
+    row.appendChild(stats);
+    return row;
+  }
+
+  // La cita destacada se dibuja con el texto del borrador. Si el párrafo
+  // cambió desde que se aplicó el plan, la cita se retira sola.
+  function pullQuoteRow(index, rawParagraphs) {
+    var q = state.pullQuote;
+    if (!q || q.paragraph !== index) { return null; }
+    var text = rawParagraphs[index] || '';
+    if (text.slice(q.start, q.end) !== q.text) { state.pullQuote = null; return null; }
+    // Un párrafo que ya es caja de texto no se repite como cita destacada.
+    if (/^[>!#]/.test(text)) { return null; }
+    var row = el('div', 'row is-box is-pullquote');
+    var box = el('div', 'caja');
+    var p = el('p', 'para');
+    if (q.accentStart !== null && q.accentStart !== undefined) {
+      p.appendChild(document.createTextNode(text.slice(q.start, q.accentStart)));
+      p.appendChild(el('span', 'acento', text.slice(q.accentStart, q.accentEnd)));
+      p.appendChild(document.createTextNode(text.slice(q.accentEnd, q.end)));
+    } else {
+      p.appendChild(document.createTextNode(q.text));
+    }
+    box.appendChild(p);
+    row.appendChild(box);
+    return row;
+  }
+
   function wideRow(node) {
     var row = el('div', 'row is-wide');
     row.appendChild(node);
@@ -3174,6 +3340,7 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
       indexList.appendChild(item);
     }
 
+    var rawParagraphs = splitParagraphs(draft.text);
     var body = el('div', 'doc-body');
     doc.appendChild(body);
     var section = el('h4', '', currentCase.section);
@@ -3196,6 +3363,12 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
       body.appendChild(row);
       if (paragraph.type === 'heading') {
         addEntry(row.firstChild, row.firstChild.textContent.replace(/\d+$/, ''), paragraph.level === 1 ? 1 : 2);
+      }
+      var quote = pullQuoteRow(index, rawParagraphs);
+      if (quote) { body.appendChild(quote); }
+      if (index === 0) {
+        var agentStats = agentStatsRow();
+        if (agentStats) { body.appendChild(agentStats); }
       }
       if (showChronology && state.chronologyAfter === index) { placeChronology(); }
     });
@@ -3240,10 +3413,23 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     }
     if (hasChronology && count > 0) { chronoAfter.value = String(state.chronologyAfter); }
 
+    document.getElementById('pres-format').value = state.format;
     proposalBox.hidden = state.proposal === null;
+    var extra = document.getElementById('pres-plan-extra');
+    extra.hidden = true;
     if (state.proposal) {
       proposalText.textContent = 'Propuesta: estilo ' + styleLabel(state.proposal.style) +
         ', con la cronología después del párrafo ' + (state.proposal.chronologyAfterParagraph + 1) + '.';
+      var plan = state.proposal.plan;
+      if (plan) {
+        extra.hidden = false;
+        document.getElementById('pres-plan-quote').textContent = 'Formato ' + FORMATS[plan.format].label + '. ' +
+          (plan.pullQuote ? 'Cita destacada, tomada del párrafo ' + (plan.pullQuote.paragraph + 1) + ': «' + state.proposal.quoteText + '»' : 'Sin cita destacada.') +
+          (state.proposal.stats.length ? ' Cifras tomadas de las fuentes: ' + state.proposal.stats.map(function (stat) { return '«' + stat.figure + '» (' + stat.title + ')'; }).join(', ') + '.' : '');
+        var titleLabel = document.getElementById('pres-plan-title-label');
+        titleLabel.hidden = !plan.exhibitTitle;
+        document.getElementById('pres-plan-title-text').textContent = 'Usar el título que propone el agente para el cuadro: «' + plan.exhibitTitle + '». Es texto nuevo, no del borrador.';
+      }
     }
   }
 
@@ -3268,11 +3454,15 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
 
   function suggest() {
     var draft = window.drafty.getDraft();
+    var paragraphs = splitParagraphs(draft.text);
     var request = {
       text: draft.text,
       sourceIds: draft.sources.map(function (source) { return source.id; }),
       styles: STYLES.filter(function (style) { return !style.own; }).map(function (style) { return style.id; }),
-      paragraphCount: splitParagraphs(draft.text).length
+      paragraphCount: paragraphs.length,
+      paragraphs: paragraphs,
+      formats: Object.keys(FORMATS),
+      documents: window.drafty.getDocumentTexts()
     };
     if (request.paragraphCount === 0) {
       setStatus('Escribe al menos un párrafo antes de pedir una propuesta.', true);
@@ -3285,15 +3475,34 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     setStatus('Consultando la propuesta…');
     render();
 
-    fetch(ENDPOINT, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(request),
-      signal: controller.signal
+    function post(url) {
+      return fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(request),
+        signal: controller.signal
+      });
+    }
+    // Primero el director editorial; un servidor anterior solo conoce /sugerir.
+    post(PLAN_ENDPOINT).then(function (response) {
+      return response.status === 404 ? post(ENDPOINT) : response;
     }).then(function (response) {
       if (!response.ok) { throw new Error('estado ' + response.status); }
       return response.json();
     }).then(function (data) {
+      if (data && data.version !== undefined) {
+        if (!validatePlan(data, request)) { throw new Error('respuesta no válida'); }
+        state.proposal = {
+          style: data.style,
+          chronologyAfterParagraph: data.chronologyAfterParagraph,
+          plan: data,
+          stats: readStats(data, request.documents),
+          quoteText: data.pullQuote ? request.paragraphs[data.pullQuote.paragraph].slice(data.pullQuote.start, data.pullQuote.end) : ''
+        };
+        document.getElementById('pres-plan-title-accept').checked = false;
+        setStatus('Revisa el plan del director editorial antes de aplicarlo.');
+        return;
+      }
       if (!isValidProposal(data, request)) { throw new Error('respuesta no válida'); }
       state.proposal = { style: data.style, chronologyAfterParagraph: data.chronologyAfterParagraph };
       setStatus('Revisa la propuesta antes de aplicarla.');
@@ -3418,6 +3627,18 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
     // El borrador pudo cambiar mientras se revisaba la propuesta.
     state.style = state.proposal.style;
     state.chronologyAfter = Math.min(state.proposal.chronologyAfterParagraph, Math.max(count - 1, 0));
+    var plan = state.proposal.plan;
+    if (plan) {
+      state.format = plan.format;
+      // Se guarda el texto solo para comprobar después que el párrafo no cambió.
+      state.pullQuote = plan.pullQuote ? {
+        paragraph: plan.pullQuote.paragraph, start: plan.pullQuote.start, end: plan.pullQuote.end,
+        accentStart: plan.pullQuote.accentStart, accentEnd: plan.pullQuote.accentEnd, text: state.proposal.quoteText
+      } : null;
+      state.agentStats = state.proposal.stats;
+      // El título es texto nuevo: solo entra si el usuario marcó la casilla.
+      state.exhibitTitle = plan.exhibitTitle && document.getElementById('pres-plan-title-accept').checked ? plan.exhibitTitle : '';
+    }
     state.proposal = null;
     setStatus('Propuesta aplicada.');
     render();
@@ -3565,7 +3786,22 @@ TERCERO. El 12 de mayo la autoridad tuvo por no presentada la respuesta, al esti
 
   editorialAction('pres-typeset', async function () {
     var input = editorInput();
-    if (reviewedSnapshot === JSON.stringify(input)) { input.plan = approvedPlan; }
+    if (reviewedSnapshot === JSON.stringify(input)) {
+      input.plan = approvedPlan;
+    } else if (state.chronologyAfter !== null) {
+      var paragraphs = splitParagraphs(input.project.draft.text);
+      var quote = state.pullQuote;
+      if (paragraphs.length) {
+        input.plan = {
+          version: 1, style: state.style, format: state.format, exhibitTitle: '',
+          chronologyAfterParagraph: Math.min(state.chronologyAfter, paragraphs.length - 1),
+          pullQuote: quote && paragraphs[quote.paragraph]?.slice(quote.start, quote.end) === quote.text ? {
+            paragraph: quote.paragraph, start: quote.start, end: quote.end,
+            accentStart: quote.accentStart, accentEnd: quote.accentEnd
+          } : null
+        };
+      }
+    }
     editorialStatus.textContent = 'Maquetando el PDF…';
     var response = await editorialFetch('/pdf', input);
     var nextURL = URL.createObjectURL(await response.blob());
